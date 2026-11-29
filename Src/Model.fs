@@ -191,7 +191,7 @@ type PositionInCode = {
     offset:int
     }
 
-/// The icon of a menu item, drawn in Fesh.Views.MenuIcons
+/// The icon of a menu item or of a button in the search panel, drawn in Fesh.Views.MenuIcons
 [<RequireQualifiedAccess>]
 type MenuIcon =
     /// For menu items without an icon
@@ -219,6 +219,8 @@ type MenuIcon =
     | Collapse | Expand | CollapseAll | CollapsePrimary | ExpandAll | Pin
     // about:
     | Help | SettingsFolder | AppFolder | SyntaxColors
+    // the buttons of the search panel, the button to replace the next match uses Replace:
+    | FindNext | FindPrevious | ReplaceAll
 
 /// UI Menu and commands:
 type CommandInfo = {

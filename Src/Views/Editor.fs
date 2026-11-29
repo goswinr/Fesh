@@ -74,6 +74,11 @@ type Editor private (code:string, config:Config, initialFilePath:FilePath)  =
         se.MarkerCornerRadius <- 0.
         se.MatchCase  <- true  // config.Settings.GetBool("SearchMatchCase", true) // TODO how to actually save changes ?
         se.WholeWords <- false // config.Settings.GetBool("SearchWholeWords", false)
+        // the icons in the style of the menu, they follow the theme:
+        se.FindNextIcon     <- Views.MenuIcons.get MenuIcon.FindNext
+        se.FindPreviousIcon <- Views.MenuIcons.get MenuIcon.FindPrevious
+        se.ReplaceNextIcon  <- Views.MenuIcons.get MenuIcon.Replace
+        se.ReplaceAllIcon   <- Views.MenuIcons.get MenuIcon.ReplaceAll
         se
 
     let mutable checkState = FileCheckState.NotChecked

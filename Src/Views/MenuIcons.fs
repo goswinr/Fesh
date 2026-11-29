@@ -68,6 +68,10 @@ module MenuIcons =
     let private foldBox   = "M3.5 3.5 H12.5 V12.5 H3.5 Z"
     let private hammer    = "M7 4.5 L10 1.5 L14.5 6 L11.5 9 Z"
     let private handle    = "M9.25 6.75 L3 13"
+    /// A smaller magnifier than in MenuIcon.Find, with room for an arrow on the right
+    let private magnifier   = [ line Base (circle 5.5 5.5 4.0); wide Amber 2.0 "M8.6 8.6 L10.25 10.25" ]
+    /// The box and the arrow of MenuIcon.Replace, without the box at the lower right
+    let private replaceFrom = [ line Base "M1.5 1.5 H7 V7 H1.5 Z"; line Amber "M4.25 8.75 V10 A2 2 0 0 0 6.25 12 H8 M6.75 10.5 L8.25 12 L6.75 13.5" ]
 
     let private parts (icon:MenuIcon) : Part list =
         match icon with
@@ -98,7 +102,7 @@ module MenuIcons =
         | MenuIcon.Uncomment                 -> [ wide Olive 1.5 slashes; line Red "M10.75 10.25 L14.75 14.25 M14.75 10.25 L10.75 14.25" ] // // with an x
         | MenuIcon.ToggleComment             -> [ wide Olive 1.5 slashes; line Base "M10.5 10 H15 M13.25 8.25 L15 10 L13.25 11.75 M15 13.75 H10.5 M12.25 12 L10.5 13.75 L12.25 15.5" ] // // with two arrows
         | MenuIcon.Find                      -> [ line Base (circle 6.5 6.5 4.5); wide Amber 2.2 "M10 10 L14.25 14.25" ] // a magnifier
-        | MenuIcon.Replace                   -> [ line Base "M1.5 1.5 H7 V7 H1.5 Z"; line Amber "M4.25 8.75 V10 A2 2 0 0 0 6.25 12 H8 M6.75 10.5 L8.25 12 L6.75 13.5"; fill Amber "M9.75 9.25 H14.75 V14.25 H9.75 Z" ] // a box turned into another
+        | MenuIcon.Replace                   -> replaceFrom @ [ fill Amber "M9.75 9.25 H14.75 V14.25 H9.75 Z" ] // a box turned into another
         | MenuIcon.GoToDefinition            -> [ line Blue "M1.5 8 H9.5 M6.5 5 L9.5 8 L6.5 11"; line Base "M11.75 2.5 H14.5 V13.5 H11.75" ] // an arrow to a bracket
         | MenuIcon.DeleteLine                -> [ line Base "M1.5 3.5 H14.5 M1.5 8 H8.5 M1.5 12.5 H14.5"; line Red "M11 6.25 L14.5 9.75 M14.5 6.25 L11 9.75" ]
         | MenuIcon.DeletePreviousWord        -> [ line Base "M5.5 3.5 H14.5 V12.5 H5.5 L1.5 8 Z"; line Red "M8.25 6 L12.25 10 M12.25 6 L8.25 10" ] // a backspace key
@@ -164,6 +168,10 @@ module MenuIcons =
               fill Amber (circle 6.3 4.4 1.15)
               fill Green (circle 9.7 4.4 1.15)
               fill Blue  (circle 11.6 7.2 1.15) ]
+        // search panel:
+        | MenuIcon.FindNext                  -> magnifier @ [ line Base "M13.5 2 V14 M11.5 12 L13.5 14 L15.5 12" ] // a magnifier and an arrow down
+        | MenuIcon.FindPrevious              -> magnifier @ [ line Base "M13.5 14 V2 M11.5 4 L13.5 2 L15.5 4" ]  // a magnifier and an arrow up
+        | MenuIcon.ReplaceAll                -> replaceFrom @ [ line Amber "M11.25 10.5 V8.75 H15.25 V12.75 H13.75"; fill Amber "M9.75 10.5 H13.75 V14.5 H9.75 Z" ] // a box turned into a stack of boxes
 
     // -------------------- drawing --------------------
 

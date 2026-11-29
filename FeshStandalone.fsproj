@@ -55,7 +55,7 @@
     <PackageReference Include="FSharp.Core"             Version="11.0.101" /> <!-- FSharp.Compiler.Service pins this exact version -->
 
     <PackageReference Include="Fittings" Version="0.10.0" />
-    <PackageReference Include="AvalonLog" Version="0.21.0" /> <!-- includes AvalonEditB -->
+    <PackageReference Include="AvalonLog" Version="0.22.0" /> <!-- includes AvalonEditB -->
     <!-- <ProjectReference Include="../AvalonLog/AvalonLog.fsproj" /> -->
 
     <PackageReference Include="NuGet.Protocol"   Version="7.9.0" /> <!-- to find the latest version of packages in #r "nuget: ..." lines -->
@@ -134,6 +134,7 @@
 
     <Compile Include="Src/Views/Scrollbar.fs" />
     <Compile Include="Src/Views/Log.fs" />
+    <Compile Include="Src/Views/MenuIcons.fs" />
     <Compile Include="Src/Views/Editor.fs" />
     <Compile Include="Src/Views/FeshWindow.fs" />
     <Compile Include="Src/Views/FileWatcher.fs" />
@@ -141,7 +142,6 @@
     <Compile Include="Src/Views/Tabs.fs" />
     <Compile Include="Src/Views/TabsAndLog.fs" />
     <Compile Include="Src/Views/Fonts.fs" />
-    <Compile Include="Src/Views/MenuIcons.fs" />
     <Compile Include="Src/Views/StatusBar.fs" />
     <Compile Include="Src/Views/PopOut.fs" />
     <Compile Include="Src/Views/Commands.fs" />
