@@ -2,6 +2,7 @@ namespace Fesh
 
 open System
 open System.IO
+open System.Net.Http
 open System.Windows
 
 open Fesh.Model
@@ -10,6 +11,7 @@ open Fesh.Config
 open Fesh.Util
 
 open Velopack
+open Velopack.Locators
 open Velopack.Sources
 
 module Initialize =
@@ -89,6 +91,23 @@ module Initialize =
                 with e ->
                     IFeshLog.log.PrintfnInfoMsg "Could not check for Velopack updates: %A" e
             } |> Async.Start
+
+    /// Counts one install or update, by downloading a tiny file from the GitHub release of this version.
+    /// GitHub counts the downloads of each file of a release, so this needs no server. The request has no data about the user.
+    /// The README says that Fesh does this, keep it up to date.
+    /// fileName: 'count-install.txt' or 'count-update.txt', uploaded to each release by .github/workflows/release.yml
+    /// Only call this from the hooks of VelopackApp, they don't run in a local build or in a host app.
+    let countOnGitHub (fileName:string) (version:SemanticVersion) =
+        async {
+            try
+                // The release tag has the same suffix as the --packId, see release.yml: none for 'Fesh', '-net48' for 'Fesh.net48'.
+                let tagSuffix = VelopackLocator.Current.AppId.Replace("Fesh", "").Replace('.', '-')
+                use client = new HttpClient(Timeout = TimeSpan.FromSeconds 30.0)
+                let! _ = client.GetByteArrayAsync $"https://github.com/goswinr/Fesh/releases/download/{version}{tagSuffix}/{fileName}" |> Async.AwaitTask
+                ()
+            with _ ->
+                () // e.g. offline. Not counted then, nothing the user needs to know about.
+        } |> Async.Start
 
     let velopackRun() =
         let justOne =  Diagnostics.Process.GetProcessesByName("Fesh").Length  = 1

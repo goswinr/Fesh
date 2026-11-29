@@ -85,3 +85,4 @@ The version of the app and the package comes from `CHANGELOG.md`, through `Ionid
 - `--warnon:1182` warns on unused variables. Remove the binding or prefix it with `_`.
 - `LangVersion` is `preview`, for `^` end indexing.
 - Releases start from a pushed `x.y.z` tag (`release.yml` for the installers, `releaseNuget.yml` for the packages). Only the maintainer creates tags.
+- Installs and updates of the standalone app are counted by the GitHub download counts of `count-install.txt` and `count-update.txt` on each release, see `countOnGitHub` in `Src/Initialize.fs`. Uploading one again resets its count. There is no other telemetry. The README describes it under "Counting installs and updates", keep that in sync.

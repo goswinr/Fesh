@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- installs and updates of the standalone app are counted: on the first start after an install with the Setup.exe, and after each update, Fesh downloads a tiny text file from its GitHub release once, so that the download count of GitHub shows the number. No data about you or your scripts is sent, and the hosting package doesn't do this
 ### Changed
 - the buttons of the search panel have icons in the style of the menu: a magnifier with an arrow down or up to find the next or previous match, and the Replace icon of the menu to replace the next match or, with a stack of boxes, all matches. They change color with the theme. Needs AvalonEditB `2.6.0`
 

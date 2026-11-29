@@ -1,0 +1,2 @@
+Fesh downloads this file once after each update, so that the download count of GitHub shows how many updates there are.
+See https://github.com/goswinr/Fesh#counting-installs-and-updates

@@ -132,6 +132,18 @@ It works just like the installed app, but keeps its Settings folder in its own f
 The `.portable` file in that folder tells Fesh to do so.
 It also offers to update itself when a new version is available.
 
+### Counting installs and updates
+
+[![installs](https://img.shields.io/github/downloads/goswinr/Fesh/count-install.txt?label=installs&displayAssetName=false)](https://github.com/goswinr/Fesh/releases)
+[![updates](https://img.shields.io/github/downloads/goswinr/Fesh/count-update.txt?label=updates&displayAssetName=false)](https://github.com/goswinr/Fesh/releases)
+since December 2026 only, earlier installs and updates are not included.
+
+To know how many people use Fesh, installs and updates are counted with the public download counts of GitHub.
+On the first start after an install with the Setup.exe, Fesh downloads `count-install.txt` from its GitHub release once.
+After each update it downloads `count-update.txt` once.
+No data about you or your scripts is sent. As with any download, GitHub sees your IP address.
+The portable version only counts updates. Builds from source and Fesh hosted in another app don't count anything.
+
 ### Build from source
 
 ```bash
