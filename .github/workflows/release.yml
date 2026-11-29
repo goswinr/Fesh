@@ -292,16 +292,3 @@ jobs:
         Copy-Item bin/installer/net11.0/releases.dotnetLatest.json bin/installer/net11.0/releases.net10.json
         Copy-Item bin/installer/net11.0/releases.dotnetLatest.json bin/installer/net11.0/releases.net9.json
         gh release upload "${{github.ref_name}}" bin/installer/net11.0/releases.net11.json bin/installer/net11.0/releases.net10.json bin/installer/net11.0/releases.net9.json --clobber
-
-    - name: Upload the files that count installs and updates
-      # The app downloads count-install.txt on its first start after an install, and count-update.txt after an update.
-      # GitHub counts the downloads of each file. See countOnGitHub in Initialize.fs.
-      # In an own step at the end, so that a failure here doesn't stop the release of a channel.
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # used by `gh release upload`
-      run: |
-        foreach ($suffix in "-net48", "-net8", "-net10", "") {
-            # No --clobber: replacing a file resets its count.
-            gh release upload "${{github.ref_name}}$suffix" .github/count-install.txt .github/count-update.txt
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        }

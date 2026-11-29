@@ -134,13 +134,15 @@ It also offers to update itself when a new version is available.
 
 ### Counting installs and updates
 
-[![installs](https://img.shields.io/github/downloads/goswinr/Fesh/count-install.txt?label=installs&displayAssetName=false)](https://github.com/goswinr/Fesh/releases)
-[![updates](https://img.shields.io/github/downloads/goswinr/Fesh/count-update.txt?label=updates&displayAssetName=false)](https://github.com/goswinr/Fesh/releases)
+[![installs](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/goswinr/Fesh/badges/installs.json)](https://github.com/goswinr/Fesh/releases/tag/counts)
+[![updates](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/goswinr/Fesh/badges/updates.json)](https://github.com/goswinr/Fesh/releases/tag/counts)
 since December 2026 only, earlier installs and updates are not included.
 
 To know how many people use Fesh, installs and updates are counted with the public download counts of GitHub.
-On the first start after an install with the Setup.exe, Fesh downloads `count-install.txt` from its GitHub release once.
+On the first start after an install with the Setup.exe, Fesh downloads `count-install.txt` from the GitHub release [counts](https://github.com/goswinr/Fesh/releases/tag/counts) once.
 After each update it downloads `count-update.txt` once.
+Bots download these files too. Fesh never downloads `count-bots.txt`, so its count shows about how many of the downloads are by bots. The badges show the counts without them.
+The counts of each day, with the bots, are in [counts.csv](https://github.com/goswinr/Fesh/blob/badges/counts.csv).
 No data about you or your scripts is sent. As with any download, GitHub sees your IP address.
 The portable version only counts updates. Builds from source and Fesh hosted in another app don't count anything.
 

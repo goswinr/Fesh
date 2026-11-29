@@ -31,8 +31,8 @@ module App =
     let runEditorStandalone (args: string []) : int =
         VelopackApp.Build()
             .SetAutoApplyOnStartup(false) // to not install updates even if they are downloaded
-            .OnFirstRun(fun v -> Initialize.countOnGitHub "count-install.txt" v) // the first start by the Setup.exe, not for the portable zip
-            .OnRestarted(fun v -> Initialize.countOnGitHub "count-update.txt" v) // the restart after an update. If the update failed, v is still the old version
+            .OnFirstRun(fun _ -> Initialize.countOnGitHub "count-install.txt") // the first start by the Setup.exe, not for the portable zip
+            .OnRestarted(fun _ -> Initialize.countOnGitHub "count-update.txt") // the restart after an update, also after a failed one
             .Run() //https://docs.velopack.io/getting-started/csharp
 
         let app  = Application() // do first so that pack Uris work

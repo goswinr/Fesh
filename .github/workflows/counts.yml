@@ -1,0 +1,77 @@
+name: Update install and update counts
+# Reads the download counts of the files on the release with the tag 'counts', subtracts the bots,
+# and commits the results to the branch 'badges', which has nothing else on it:
+#   installs.json, updates.json: for the badges in the README, see https://shields.io/badges/endpoint-badge
+#   counts.csv:                  one line per day with the counts as they are on GitHub, bots included
+# See also countOnGitHub in Initialize.fs
+on:
+  schedule:
+    - cron: "30 4 * * *" # Daily at 04:30 UTC. GitHub runs schedules only from the default branch.
+  # to allow manual triggering of the workflow from the GitHub Actions tab:
+  workflow_dispatch:
+
+# a manual run during the daily one waits for it
+concurrency:
+  group: counts
+
+jobs:
+  update-counts:
+    # forks don't have the release 'counts'
+    if: github.repository == 'goswinr/Fesh'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to push to the branch 'badges'
+    steps:
+      - name: Write the counts to the badges branch
+        env:
+          GH_TOKEN: ${{ github.token }} # used by the gh CLI, and by git via `gh auth setup-git`
+          REPO: ${{ github.repository }}
+        run: | # shell
+          # stop on any error, on unset variables, and if any command in a pipe fails (not just the last one)
+          set -euo pipefail
+
+          # one line with the three download counts, separated by tabs. Fails if one of the files is missing.
+          counts=$(gh api "repos/$REPO/releases/tags/counts" --jq '
+            (.assets | map({(.name): .download_count}) | add) as $n
+            | ["count-install.txt", "count-update.txt", "count-bots.txt"]
+            | map(. as $name | $n[$name] // error($name + " is missing on the release counts"))
+            | @tsv')
+          IFS=$'\t' read -r installs updates bots <<< "$counts"
+          echo "installs: $installs, updates: $updates, bots: $bots"
+
+          # get the branch, or start it without any history on the first run
+          # ls-remote also fails if GitHub can't be reached. Then the script stops here, and doesn't start the branch again.
+          gh auth setup-git
+          branch=$(git ls-remote --heads "https://github.com/$REPO" refs/heads/badges)
+          if [ -n "$branch" ]; then
+            git clone --quiet --depth 1 --branch badges "https://github.com/$REPO" badges
+          else
+            git init --quiet --initial-branch badges badges
+            git -C badges remote add origin "https://github.com/$REPO"
+          fi
+          cd badges
+
+          # writeBadge <file> <label> <count including bots>
+          writeBadge() {
+            local real=$(( $3 > bots ? $3 - bots : 0 ))
+            printf '{"schemaVersion": 1, "label": "%s", "message": "%d", "color": "blue"}\n' "$2" "$real" > "$1"
+            cat "$1"
+          }
+          writeBadge installs.json installs "$installs"
+          writeBadge updates.json  updates  "$updates"
+
+          # a second run on the same day replaces the line of that day
+          today=$(date -u +%F)
+          [ -f counts.csv ] || echo "date,installs,updates,bots" > counts.csv
+          sed -i "/^$today,/d" counts.csv
+          echo "$today,$installs,$updates,$bots" >> counts.csv
+
+          git add installs.json updates.json counts.csv
+          if git diff --cached --quiet; then
+            echo "no changes since the last run today"
+          else
+            # never with --force, that could lose the history in counts.csv
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet -m "Counts of $today"
+            git push --quiet origin badges
+          fi

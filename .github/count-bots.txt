@@ -1,0 +1,2 @@
+Fesh never downloads this file. Its download count shows how many of the downloads of count-install.txt and count-update.txt are by bots, about.
+See https://github.com/goswinr/Fesh#counting-installs-and-updates
