@@ -40,12 +40,28 @@ type TabsAndLog (config:Config, tabs:Tabs, log:Log, feshWin:Views.FeshWindow) as
             log.AvalonLog       :> UIElement, logColumnWidth
             ]
 
+    /// Sets the sizes of the editor and the log that were saved after dragging the splitter
+    let setSizesFromSettings() =
+        editorRowHeight.Height   <- makeGridLength <|config.Settings.GetFloat ("EditorHeight", 99.)
+        logRowHeight.Height      <- makeGridLength <|config.Settings.GetFloat ("LogHeight"   , 99.)
+        editorColumnWidth.Width  <- makeGridLength <|config.Settings.GetFloat ("EditorWidth" , 99. )
+        logColumnWidth.Width     <- makeGridLength <|config.Settings.GetFloat ("LogWidth"    , 99. )
+
     static let mutable instance = Unchecked.defaultof<TabsAndLog>
 
     do
         TabsAndLog.Instance <- this
         if config.Settings.GetBool ("IsViewSplitVertical", true) then setGridVert()
         else                                               setGridHor()
+
+        config.Settings.Reloaded.Add (fun keys -> // the Settings.txt file was changed by another program
+            let has k = Array.contains k keys
+            if has "IsViewSplitVertical" then
+                if config.Settings.GetBool ("IsViewSplitVertical", true) then setGridVert()
+                else                                                          setGridHor()
+            if not isLogMaxed && (has "EditorHeight" || has "LogHeight" || has "EditorWidth" || has "LogWidth") then
+                setSizesFromSettings()
+            )
 
         splitterHor.Height <- gridSplitterSize
         splitterHor.HorizontalAlignment <- Windows.HorizontalAlignment.Stretch
@@ -107,10 +123,7 @@ type TabsAndLog (config:Config, tabs:Tabs, log:Log, feshWin:Views.FeshWindow) as
     member this.ToggleMaxLog() =
         if isLogMaxed then // if it is already maxed then size down again
             isLogMaxed <- false// do first
-            editorRowHeight.Height   <- makeGridLength <|config.Settings.GetFloat ("EditorHeight", 99.)
-            logRowHeight.Height      <- makeGridLength <|config.Settings.GetFloat ("LogHeight"   , 99.)
-            editorColumnWidth.Width  <- makeGridLength <|config.Settings.GetFloat ("EditorWidth" , 99. )
-            logColumnWidth.Width     <- makeGridLength <|config.Settings.GetFloat ("LogWidth"    , 99. )
+            setSizesFromSettings()
             if not feshWin.WasMax then feshWin.Window.WindowState <- WindowState.Normal // do last because of  win.Window.StateChanged.Add handler above
         else
             // maximize log view

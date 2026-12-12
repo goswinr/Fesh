@@ -27,6 +27,34 @@ type Fesh (config:Config,log:Log) =
     /// The evaluation that is compiling or running now, with its code.
     let mutable evaluating : option<Model.EvalRequest * string> = None
 
+    /// The settings that are only read on startup, so a change in the Settings.txt file needs a restart.
+    /// The other settings are either read on each use, or applied by their own handler of config.Settings.Reloaded.
+    let settingsReadOnStartup = [|
+        "IndentationSize"
+        "asyncFsi"
+        "fsiOutputQuiet"
+        "FontEditor"
+        "FontLog"
+        "FontToolTip"
+        NugetHints.SettingsStr
+        EvaluationTracker.SettingsStr
+        |]
+
+    /// Called after the Settings.txt file was changed by another program and reloaded.
+    let printReloadedSettings (keys:string[]) =
+        let changes =
+            keys
+            |> Array.sort
+            |> Array.map (fun k ->
+                match config.Settings.TryGetString k with
+                | Some v -> $"{k}={v}"
+                | None   -> $"{k} (removed)")
+            |> String.concat ", "
+        log.PrintfnInfoMsg "Settings reloaded from %s: %s" config.RunContext.SettingsFileInfo.FullName changes
+        match keys |> Array.filter (fun k -> Array.contains k settingsReadOnStartup) with
+        | [||] -> ()
+        | ks   -> log.PrintfnInfoMsg "Restart Fesh for these to take effect: %s" (String.concat ", " ks)
+
     do
         dockP.Margin <- Thickness(tabsAndLog.GridSplitterSize)
 
@@ -83,6 +111,11 @@ type Fesh (config:Config,log:Log) =
                     config.NugetStatistic.Save()
             | _ -> ()
             )
+
+        // Reload the settings when the Settings.txt file is changed in a text editor.
+        // The Log, TabsAndLog, Fonts, Menu and Initialize apply the changes to the theme, fonts and layout with their own handlers.
+        config.Settings.Reloaded.Add printReloadedSettings
+        config.WatchSettingsFile() // after all handlers are added
 
 
     member this.Config = config

@@ -132,12 +132,15 @@ type Fonts (grid:TabsAndLog) = // will be constructed as part of Commands class
             sett.Set ("FontToolTip", f.Source)
         |None -> ()
 
-    let setSize (newSize:float) = // on log and all tabs
+    let applySize (newSize:float) = // on log and all tabs
         log.AvalonLog.FontSize <- newSize
         for t in tabs.AllTabs do
             t.Editor.AvaEdit.FontSize  <- newSize
-        sett.SetFloat ("SizeOfFont", newSize)
         StyleState.fontSize <- newSize
+
+    let setSize (newSize:float) = // on log and all tabs
+        applySize newSize
+        sett.SetFloat ("SizeOfFont", newSize)
         log.PrintfnInfoMsg "new font size: %.2f" newSize
 
     //----- init ---------
@@ -146,6 +149,12 @@ type Fonts (grid:TabsAndLog) = // will be constructed as part of Commands class
         setEditor()
         setLog()
         setToolTip()
+        sett.Reloaded.Add (fun keys -> // the Settings.txt file was changed by another program
+            if Array.contains "SizeOfFont" keys then
+                let size = sett.GetFloat ("SizeOfFont", StyleState.fontSize)
+                if size >= 3. && size <= 300. then applySize size
+                else log.PrintfnAppErrorMsg "SizeOfFont=%g in %s is ignored, it must be between 3 and 300." size grid.Config.RunContext.SettingsFileInfo.FullName
+            )
 
     // this font size makes block selection delete fail on the last line: 17.0252982466288 happens at 17.5 too
 

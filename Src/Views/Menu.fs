@@ -204,6 +204,10 @@ type Menu (config:Config,cmds:Commands, tabs:Tabs, statusBar:FeshStatusBar, log:
             checkBox.IsChecked <- Nullable on
             config.Settings.SetBool(autoReloadKey, on)
             config.Settings.Save())
+        config.Settings.Reloaded.Add (fun keys -> // the Settings.txt file was changed by another program
+            if Array.contains autoReloadKey keys then
+                checkBox.IsChecked <- Nullable(config.Settings.GetBool(autoReloadKey, true))
+            )
         mi :> Control
 
     // let item (ngc: string * string * #ICommand * string) =

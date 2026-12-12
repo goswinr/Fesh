@@ -178,6 +178,10 @@ module Initialize =
         let config = new Config(log, mode, startupArgs)
         Theme.set (config.Settings.GetBool(Theme.SettingsStr, false)) // before any UI is created, except the log
         for problem in Theme.colorProblems do log.PrintfnAppErrorMsg "%s" problem
+        config.Settings.Reloaded.Add (fun keys -> // the Settings.txt file was changed by another program
+            if Array.contains Theme.SettingsStr keys then
+                Theme.set (config.Settings.GetBool(Theme.SettingsStr, false)) // does nothing if the theme is the same
+            )
         log.FinishLogSetup(config)
 
         let fesh = Fesh(config, log)
