@@ -159,7 +159,12 @@ type Fsi private (config:Config) =
 
     let mutable pendingEval :option<EvalData> = None // for storing evaluations that are triggered before fsi is ready
 
-    let mutable runningEval :option<EvalRequest> = None // the evaluation that is compiling or running now, for the OnCanceled event
+    /// The evaluation that is compiling or running now, for the OnCanceled event.
+    /// With its timer if 'printTimings=True' is in the Settings.txt file.
+    let mutable runningEval :option<EvalRequest * Fesh.Timer option> = None
+
+    /// A timer if 'printTimings=True' is in the Settings.txt file. Off by default, there is no UI for it.
+    let timerIfOn () = if config.Settings.GetBool (Fesh.Timer.SettingsStr, false) then Some (Fesh.Timer()) else None
 
     /// Why  #r "nuget: ..."  lines can't work, if no .NET SDK was found. Checked on startup and on each reset, see checkSdk.
     let mutable missingSdk : string option = None
@@ -240,9 +245,12 @@ type Fsi private (config:Config) =
             if abortEvaluation thread then
                 let canceled = runningEval
                 runningEval <- None
+                let duration = canceled |> Option.bind snd |> Option.map (fun t -> t.Text)
                 SyncWpf.doSync( fun () ->
-                    canceled |> Option.iter canceledEv.Trigger // None if no evaluation was running, e.g. on a reset
-                    log.PrintfnInfoMsg "\r\nFSI evaluation was canceled by user!"
+                    canceled |> Option.iter (fun (r, _) -> canceledEv.Trigger r) // None if no evaluation was running, e.g. on a reset
+                    match duration with
+                    | Some d -> log.PrintfnInfoMsg "\r\nFSI evaluation was canceled by user after %s" d
+                    | None   -> log.PrintfnInfoMsg "\r\nFSI evaluation was canceled by user!"
                     )
 
         if asyncThread.IsNone then
@@ -376,7 +384,8 @@ type Fsi private (config:Config) =
             //fsiSession.Run() // don't call Run(), crashes app, done by WPF App.Run(). see https://github.com/dotnet/fsharp/issues/14486
             fsiSession
 
-    let handeleEvaluationResult (evaluatedTo:Choice<FsiValue option,exn>, diagnostics: FSharpDiagnostic[], evalData:EvalData, evalMode:FsiSyncMode) =
+    /// duration: the time of the evaluation, if 'printTimings=True' is in the Settings.txt file.
+    let handeleEvaluationResult (evaluatedTo:Choice<FsiValue option,exn>, diagnostics: FSharpDiagnostic[], evalData:EvalData, evalMode:FsiSyncMode, duration:string option) =
         let codeToEv = evalData.request
         // switch back to sync Thread:
         async{
@@ -386,12 +395,18 @@ type Fsi private (config:Config) =
 
             // On .NET a canceled evaluation might finish after the next one started, see abortThenMakeAndStartAsyncThread.
             // Then the state belongs to the next evaluation. The cancel has set the state to Ready and triggered isReadyEv already.
-            match runningEval with
-            | Some r when Object.ReferenceEquals(r, codeToEv) ->
-                runningEval <- None
-                state <- Ready
-                isReadyEv.Trigger()
-            | _ -> ()
+            let isCurrent =
+                match runningEval with
+                | Some (r, _) when Object.ReferenceEquals(r, codeToEv) ->
+                    runningEval <- None
+                    state <- Ready
+                    isReadyEv.Trigger()
+                    true
+                | _ -> false
+
+            // Not for a canceled evaluation that ends late, its time was printed on cancel already.
+            let printDuration () =
+                if isCurrent then duration |> Option.iter (log.PrintfnInfoMsg "Evaluation took %s")
 
             match evaluatedTo with //TODO move out of this thread?
             |Choice1Of2 _evaluatedToValue ->
@@ -413,6 +428,7 @@ type Fsi private (config:Config) =
 
                 //match evaluatedToValue with   //|Some v -> log.PrintfnDebugMsg "Interaction evaluated to %A <%A>" v.ReflectionValue v.ReflectionType //|None-> ()
                 if config.Settings.GetBool("printDoneAfterEval",false) then log.PrintfnInfoMsg "*Done!"
+                printDuration()
 
             |Choice2Of2 exn ->
                 match exn with
@@ -441,6 +457,7 @@ type Fsi private (config:Config) =
                         log.PrintfnInfoMsg "%s" "E.G. as a dependency from a already loaded dll."
 
                     explainMissingSdk evalData.code
+                    printDuration()
 
 
                 | _ -> // any other runtime exception
@@ -466,6 +483,7 @@ type Fsi private (config:Config) =
                                 |_ -> ()
                         else
                             log.PrintfnRuntimeErr "%s" (ln.TrimEnd())
+                    printDuration()
 
         } |> Async.StartImmediate
 
@@ -513,7 +531,7 @@ type Fsi private (config:Config) =
     [< Runtime.ExceptionServices.HandleProcessCorruptedStateExceptions >] //to handle AccessViolationExceptions too //https://stackoverflow.com/questions/3469368/how-to-handle-accessviolationexception/4759831
     #endif
     [< Security.SecurityCritical >]
-    let evalSave (session:FsiEvaluationSession, evalData:EvalData, evalMode:FsiSyncMode) =
+    let evalSave (session:FsiEvaluationSession, evalData:EvalData, evalMode:FsiSyncMode, timer:Fesh.Timer option) =
         // Cancellation of async evaluations: on .NET Framework via Thread.Abort(), on .NET via ControlledExecution, see evalCancellable.
         // The cancellationToken argument of session.EvalInteractionNonThrowing does not stop running code, FCS only checks it between interactions.
         state <- Evaluating // actually this happens later better use: TODO: https://github.com/dotnet/fsharp/pull/15957
@@ -537,7 +555,8 @@ type Fsi private (config:Config) =
                 lock sessionsInUse (fun () ->
                     sessionsInUse.Remove session |> ignore // added in eval
                     disposeIfReplacedAndUnused session)
-        handeleEvaluationResult(evaluatedTo, errs, evalData, evalMode)
+        let duration = timer |> Option.map (fun t -> t.Text) // read here, so that switching back to the UI thread is not included
+        handeleEvaluationResult(evaluatedTo, errs, evalData, evalMode, duration)
 
     let eval(evalData:EvalData) :unit =
 
@@ -555,7 +574,8 @@ type Fsi private (config:Config) =
                 |Some session ->
                     lock sessionsInUse (fun () -> sessionsInUse.Add session) // already here, so that a reset before evalSave starts does not dispose it. Removed in evalSave.
                     state <- Compiling
-                    runningEval <- Some evalData.request
+                    let timer = timerIfOn()
+                    runningEval <- Some (evalData.request, timer)
                     //codeInEval <- Some codeToEv
                     compilingEv.Trigger(evalData) // do always sync, to show "FSI is running" immediately
 
@@ -606,7 +626,7 @@ type Fsi private (config:Config) =
                             //setDir session fi
                             //setFileAndLine session code.fromLine fi // TODO both fail ??
 
-                        evalSave(session, evalData, evalMode)
+                        evalSave(session, evalData, evalMode, timer)
                         }
                     Async.StartImmediate(asyncEval)
 
@@ -621,8 +641,7 @@ type Fsi private (config:Config) =
             checkSdk() // only here, so on startup and on each reset, e.g. after the SDK got installed
             async{
                 try
-                    //let timer = Fesh.Timer()
-                    //timer.tic()
+                    let timer = timerIfOn()
                     if config.Settings.GetBool ("asyncFsi", syMode.IsAsync) then syMode <- AsyncMode
                     else                                                         syMode <- InSync
 
@@ -634,7 +653,7 @@ type Fsi private (config:Config) =
                         sessionOpt <- Some fsiSession
                         previous |> Option.iter disposeIfReplacedAndUnused)
 
-                    //timer.stop()
+                    let created = timer |> Option.map (fun t -> t.Text) // read here, so that only the creation of the session is measured
 
                     // fsiSession.Run()// don't do this, covered by WPF app loop:  https://github.com/dotnet/fsharp/issues/14486#issuecomment-1358310942
                     // This Run call ends the process: with --exec it calls exit after loading the initial files,
@@ -642,9 +661,11 @@ type Fsi private (config:Config) =
                     // see https://github.com/dotnet/fsharp/issues/14486
 
 
-                    match prevState with
-                    |Initializing |Ready | Compiling |Evaluating -> log.PrintfnInfoMsg "FSharp Interactive session reset." // in %s" timer.tocEx
-                    |NotLoaded                                   -> () //log.PrintfnInfoMsg "Initial Interactive session created." // in %s"  timer.tocEx
+                    match prevState, created with
+                    |NotLoaded, Some t -> log.PrintfnInfoMsg "Startup: FSI session created in %s" t
+                    |NotLoaded, None   -> ()
+                    |_        , Some t -> log.PrintfnInfoMsg "FSharp Interactive session reset in %s" t
+                    |_        , None   -> log.PrintfnInfoMsg "FSharp Interactive session reset."
 
                     (*
                     if config.RunContext.IsHosted then
@@ -662,6 +683,9 @@ type Fsi private (config:Config) =
                         abortThenMakeAndStartAsyncThread()
 
                     do! Async.SwitchToContext SyncWpf.context
+
+                    if prevState = NotLoaded && timer.IsSome then
+                        log.PrintfnInfoMsg "Startup: FSI ready after %s" Fesh.Timer.InstanceStartup.Text
 
                     match pendingEval with
                     |None ->

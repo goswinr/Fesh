@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- print timings to the log, off by default, turn them on with `printTimings=True` in the Settings.txt file: the startup of Fesh until the window is shown, until its first render and until FSI is ready (from the start of the process, or for the hosted editor from its creation), the time from showing the window to its first render, the creation of the FSI session on startup and on each reset, and each evaluation, also when it fails or is canceled. Each time comes with the number of garbage collections, like `#time "on"` in FSI
 ### Changed
 - the buttons of the search panel have icons in the style of the menu: a magnifier with an arrow down or up to find the next or previous match, and the Replace icon of the menu to replace the next match or, with a stack of boxes, all matches. They change color with the theme. Needs AvalonEditB `2.6.0`
 
