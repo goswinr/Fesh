@@ -136,7 +136,8 @@ module Initialize =
 
     let everything(mode:HostedStartUpData option, startupArgs:string[]): Fesh =
 
-        //match mode with None ->  Timer.InstanceStartup.tic()   | _ -> ()  // optional timer for full init process
+        // The standalone app counts its startup time from the start of the process, the hosted editor from here.
+        if mode.IsSome then Timer.InstanceStartup <- Timer()
 
         Fittings.SyncWpf.installSynchronizationContext(true)    // do first
 
@@ -181,6 +182,21 @@ module Initialize =
 
         let fesh = Fesh(config, log)
         fesh.Window.ContentRendered.Add(fun _ -> checkForNewVelopackRelease(config, fesh))
+        if config.Settings.GetBool(Timer.SettingsStr, false) then
+            // The hosted editor prints only times relative to showing the window, because the host decides when to show it.
+            if mode.IsSome then log.PrintfnInfoMsg "Startup: editor created in %s" Timer.InstanceStartup.Text
+            let sinceShown = ref None // starts when the window is shown for the first time
+            fesh.Window.IsVisibleChanged.Add(fun e ->
+                if (e.NewValue :?> bool) && sinceShown.Value.IsNone then
+                    sinceShown.Value <- Some (Timer())
+                    if mode.IsNone then log.PrintfnInfoMsg "Startup: window shown after %s" Timer.InstanceStartup.Text
+                )
+            fesh.Window.ContentRendered.Add(fun _ -> // raised once, after the first render
+                match sinceShown.Value, mode with
+                | Some (t:Timer), None   -> log.PrintfnInfoMsg "Startup: window rendered after %s, %s after it was shown" Timer.InstanceStartup.Text t.TimeText
+                | Some (t:Timer), Some _ -> log.PrintfnInfoMsg "Startup: window rendered %s after it was shown (GC %s)" t.TimeText t.GCText
+                | None, _                -> log.PrintfnInfoMsg "Startup: window rendered after %s" Timer.InstanceStartup.Text
+                )
         fesh
 
 

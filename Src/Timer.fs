@@ -1,81 +1,99 @@
 ﻿namespace Fesh
 
 open System
+open System.Diagnostics
 
-()
+/// A performance timer that also counts the garbage collections of each generation, like the  #time "on"  directive of FSI.
+/// It does not force a garbage collection before it starts, so a measured time may include collecting garbage of earlier work.
+/// The timer starts immediately when created.
+/// Used for the startup and evaluation times that are printed with 'printTimings=True' in the Settings.txt file.
+type Timer private (fromProcessStart:bool) =
 
-// performance timer, unused currently
+    let numGC = GC.MaxGeneration
 
+    let gcCounts () = [| for i in 0 .. numGC -> GC.CollectionCount i |]
 
-/// A performance timer that also measures Garbage Collection Generations.
-/// includes nice formatting of ms , sec, and minutes
-/// Similar to the #time;; statement built in to FSI
-/// The timer starts immediately when created
-type Timer() =
+    /// The time that passed before the stopwatch started.
+    let mutable offset =
+        if fromProcessStart then
+            try
+                use p = Process.GetCurrentProcess()
+                DateTime.Now - p.StartTime
+            with _ -> TimeSpan.Zero // e.g. if access to the process is denied
+        else
+            TimeSpan.Zero
 
-    // taken from FsiTimeReporter at https://github.com/dotnet/fsharp/blob/master/src/fsharp/fsi/fsi.fs#L183
+    /// The garbage collection counts at the start, all zero at the start of the process.
+    let mutable gcAtStart = if fromProcessStart then Array.zeroCreate (numGC + 1) else gcCounts()
 
-    let numGC = System.GC.MaxGeneration
-
-    let formatGCs prevGC =
-        prevGC
-        |> Array.fold (fun (i,txt) _ -> i+1, sprintf "%s  G%d: %d" txt i (System.GC.CollectionCount(i) - prevGC.[i]) ) (0," ; ") //"GC:")
-        |> snd
-
+    let stopWatch = Stopwatch.StartNew()
 
     let formatMilliSeconds ms =
         if ms < 0.001 then "less than 0.001 ms"
         elif ms < 1.0 then sprintf "%.3f ms" (ms)       //less than 1  millisec
         elif ms < 10. then sprintf "%.2f ms" (ms)       //less than 10 millisec
         elif ms < 1e3 then sprintf "%.1f ms" ms         //less than 1  sec
-        elif ms < 1e4 then sprintf "%.2f sec" (ms/1e3)  //less than 10 sec
-        elif ms < 6e4 then sprintf "%.1f sec" (ms/1e3)  //less than 1 min
-        else      sprintf "%.0f min %.0f sec" (Math.Floor (ms/6e4)) ((ms % 6e4)/1e3)
+        elif ms < 1e4 then sprintf "%.2f s" (ms/1e3)    //less than 10 sec
+        elif ms < 6e4 then sprintf "%.1f s" (ms/1e3)    //less than 1 min
+        else      sprintf "%.0f min %.0f s" (Math.Floor (ms/6e4)) ((ms % 6e4)/1e3)
 
-    let ticWithGC (sw:Diagnostics.Stopwatch) (kGC:int[]) =
-        sw.Reset();  GC.Collect() ;  GC.WaitForPendingFinalizers()
-        for i=0 to numGC do kGC.[i] <- GC.CollectionCount(i) // reset GC counter base
-        sw.Start()
+    let elapsed () = offset + stopWatch.Elapsed
 
-    let tocWithGC (sw:Diagnostics.Stopwatch) countGC =
-        sw.Stop()
-        let txt = sprintf "%s, %s" (formatMilliSeconds sw.Elapsed.TotalMilliseconds) (formatGCs countGC)
-        for i=0 to numGC do countGC.[i] <- GC.CollectionCount(i) // reset GC counter base
-        sw.Reset()
-        sw.Start()
+    let formatGCs () =
+        gcCounts()
+        |> Array.mapi (fun i c -> sprintf "gen%d: %d" i (c - gcAtStart.[i]))
+        |> String.concat ", "
+
+    let restart () =
+        offset <- TimeSpan.Zero
+        gcAtStart <- gcCounts()
+        stopWatch.Restart()
+
+    /// Starts now.
+    new() = Timer(false)
+
+    /// Counts from the start of the process, so it includes loading the .NET runtime.
+    /// The garbage collections are counted from the start of the process too.
+    static member SinceProcessStart() = Timer(true)
+
+    /// The name of the bool in the Settings.txt file that turns on printing the startup and evaluation times. Off by default.
+    static member SettingsStr = "printTimings"
+
+    /// Time since the start or the last tic.
+    member _.Elapsed : TimeSpan = elapsed()
+
+    /// Time since the start or the last tic, e.g. '1.23 s'. Does not reset the timer.
+    member _.TimeText = formatMilliSeconds (elapsed()).TotalMilliseconds
+
+    /// Garbage collections since the start or the last tic, e.g. 'gen0: 3, gen1: 0, gen2: 0'. Does not reset the timer.
+    member _.GCText = formatGCs()
+
+    /// Time and garbage collections since the start or the last tic, e.g. '1.23 s (GC gen0: 3, gen1: 0, gen2: 0)'.
+    /// Does not reset the timer.
+    member this.Text = sprintf "%s (GC %s)" this.TimeText this.GCText
+
+    /// Returns time and garbage collections since the last tic (or toc) as string, resets the clock.
+    member this.tocEx =
+        let txt = this.Text
+        restart()
         txt
 
-    let tocNoGC (sw:Diagnostics.Stopwatch) =
-        sw.Stop()
-        let txt = formatMilliSeconds sw.Elapsed.TotalMilliseconds
-        sw.Reset()
-        GC.Collect()
-        GC.WaitForPendingFinalizers()
-        sw.Start()
+    /// Returns time since the last tic (or toc) as string, resets the clock.
+    member _.toc =
+        let txt = formatMilliSeconds (elapsed()).TotalMilliseconds
+        restart()
         txt
 
-    let kGC = [| for i in 0 .. numGC -> GC.CollectionCount(i) |]
+    /// Resets and starts the timer.
+    member _.tic() = restart()
 
+    /// Stops the timer.
+    member _.stop() = stopWatch.Stop()
 
-    let stopWatch = new Diagnostics.Stopwatch()
+    /// The timer for the startup of Fesh.
+    /// For the standalone app it counts from the start of the process.
+    /// For the hosted editor Initialize.everything replaces it with one that starts there.
+    static member val InstanceStartup = Timer.SinceProcessStart() with get, set
 
-    do ticWithGC stopWatch kGC // start stopwatch immediately
-
-    ///Returns time since last tic (or toc) as string, resets clock
-    member this.tocEx = tocWithGC stopWatch kGC
-
-    ///Returns time since last tic (or toc) as string, resets clock
-    member this.toc = tocNoGC stopWatch
-
-    ///Reset and start Timer
-    member this.tic() =  ticWithGC stopWatch kGC
-
-    ///Stops Timer
-    member this.stop() =  stopWatch.Stop()
-
-    /// an instance of a timer to be used to measure startup performance
-    static member val InstanceStartup = Timer()
-
-    /// an instance of a timer to be used to measure reddraw performance
+    /// An instance of a timer to be used to measure redraw performance.
     static member val InstanceRedraw = Timer()
-

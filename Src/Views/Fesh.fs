@@ -42,8 +42,6 @@ type Fesh (config:Config,log:Log) =
         win.Closed.Add(         fun _    -> KeyboardNative.unHookForAltKeys() |> ignore )
         KeyboardNative.OnAltKeyCombo.Add(fun ac -> KeyboardShortcuts.altKeyCombo(ac) )
 
-        //if config.RunContext.IsStandalone then win.Window.ContentRendered.Add(fun _ -> log.PrintfnInfoMsg "* Time for loading and rendering of main window: %s"  Timer.InstanceStartup.tocEx)
-
         win.Closing.Add( fun (e:ComponentModel.CancelEventArgs) ->
             // first check for running FSI
             match tabs.Fsi.AskIfCancellingIsOk () with
