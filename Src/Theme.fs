@@ -94,8 +94,10 @@ type StatusBarColors = {
     err                 : SolidColorBrush
     warn                : SolidColorBrush
     ok                  : SolidColorBrush
+    /// FSI compiles the code
     active              : SolidColorBrush
-    compile             : SolidColorBrush
+    /// FSI runs the compiled code
+    running             : SolidColorBrush
     wait                : SolidColorBrush
     grayText            : SolidColorBrush
     inactiveText        : SolidColorBrush
@@ -382,7 +384,7 @@ module Theme =
         warn                = Brushes.Yellow  |> brighter 40  |> freeze
         ok                  = Brushes.Green   |> brighter 140 |> freeze
         active              = Brushes.Orange  |> brighter 20  |> freeze
-        compile             = Brushes.Magenta
+        running             = Brushes.Magenta
         wait                = Brushes.HotPink |> brighter 80  |> freeze
         grayText            = Brushes.Gray    |> darker 60    |> freeze
         inactiveText        = Brushes.Gray
@@ -393,7 +395,7 @@ module Theme =
         warn                = hex "#5E5718"
         ok                  = hex "#2A5A2A"
         active              = hex "#7A5210"
-        compile             = hex "#7A2A7A"
+        running             = hex "#7A2A7A"
         wait                = hex "#5E3458"
         grayText            = hex "#B0B0B0"
         inactiveText        = hex "#808080"

@@ -28,15 +28,6 @@ type Timer private (fromProcessStart:bool) =
 
     let stopWatch = Stopwatch.StartNew()
 
-    let formatMilliSeconds ms =
-        if ms < 0.001 then "less than 0.001 ms"
-        elif ms < 1.0 then sprintf "%.3f ms" (ms)       //less than 1  millisec
-        elif ms < 10. then sprintf "%.2f ms" (ms)       //less than 10 millisec
-        elif ms < 1e3 then sprintf "%.1f ms" ms         //less than 1  sec
-        elif ms < 1e4 then sprintf "%.2f s" (ms/1e3)    //less than 10 sec
-        elif ms < 6e4 then sprintf "%.1f s" (ms/1e3)    //less than 1 min
-        else      sprintf "%.0f min %.0f s" (Math.Floor (ms/6e4)) ((ms % 6e4)/1e3)
-
     let elapsed () = offset + stopWatch.Elapsed
 
     let formatGCs () =
@@ -52,6 +43,17 @@ type Timer private (fromProcessStart:bool) =
     /// Starts now.
     new() = Timer(false)
 
+    /// Formats a time span, e.g. '0.123 ms', '12.3 ms', '1.23 s', '12.3 s' or '2 min 3 s'.
+    static member Format (t:TimeSpan) =
+        let ms = t.TotalMilliseconds
+        if ms < 0.001 then "less than 0.001 ms"
+        elif ms < 1.0 then sprintf "%.3f ms" ms         //less than 1  millisec
+        elif ms < 10. then sprintf "%.2f ms" ms         //less than 10 millisec
+        elif ms < 1e3 then sprintf "%.1f ms" ms         //less than 1  sec
+        elif ms < 1e4 then sprintf "%.2f s" (ms/1e3)    //less than 10 sec
+        elif ms < 6e4 then sprintf "%.1f s" (ms/1e3)    //less than 1 min
+        else      sprintf "%.0f min %.0f s" (Math.Floor (ms/6e4)) ((ms % 6e4)/1e3)
+
     /// Counts from the start of the process, so it includes loading the .NET runtime.
     /// The garbage collections are counted from the start of the process too.
     static member SinceProcessStart() = Timer(true)
@@ -63,7 +65,7 @@ type Timer private (fromProcessStart:bool) =
     member _.Elapsed : TimeSpan = elapsed()
 
     /// Time since the start or the last tic, e.g. '1.23 s'. Does not reset the timer.
-    member _.TimeText = formatMilliSeconds (elapsed()).TotalMilliseconds
+    member _.TimeText = Timer.Format (elapsed())
 
     /// Garbage collections since the start or the last tic, e.g. 'gen0: 3, gen1: 0, gen2: 0'. Does not reset the timer.
     member _.GCText = formatGCs()
@@ -80,7 +82,7 @@ type Timer private (fromProcessStart:bool) =
 
     /// Returns time since the last tic (or toc) as string, resets the clock.
     member _.toc =
-        let txt = formatMilliSeconds (elapsed()).TotalMilliseconds
+        let txt = Timer.Format (elapsed())
         restart()
         txt
 

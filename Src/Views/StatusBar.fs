@@ -201,14 +201,14 @@ type FsiRunStatus (grid:TabsAndLog) as this =
                 if i.Tag = box "gray" then i.Foreground <- Theme.statusBar.grayText
             )
         //this.ContextMenu <- makeContextMenu [ menuItem cmds.CancelFSI ]
-        this.ToolTip <- "Shows the status of the fsi evaluation core. This is the same for all tabs. Only one script can run at the time."
+        this.ToolTip <- "Shows if FSI is compiling or running the code. This is the same for all tabs. Only one script can run at the time."
 
-        grid.Tabs.Fsi.OnCompiling.Add(fun evalData ->
+        let showCompiling (request:EvalRequest) =
             setBackground (fun c -> c.active)
             this.Inlines.Clear()
-            match evalData.request.editor.FilePath with
+            match request.editor.FilePath with
             |Deleted fi|SetTo fi ->
-                match evalData.request.amount with
+                match request.amount with
                 | All                 ->  this.Inlines.Add(grayRun "FSI is compiling "          )
                 | ContinueFromChanges ->  this.Inlines.Add(grayRun "FSI continues to compiling ")
                 | FsiSegment _        ->  this.Inlines.Add(grayRun "FSI is compiling a part of ")
@@ -216,10 +216,12 @@ type FsiRunStatus (grid:TabsAndLog) as this =
                 this.Inlines.Add( grayRun " . . ."                                              )
             |NotSet dummyName ->
                 this.Inlines.Add( "FSI is compiling "+dummyName + " . . ." )
-            )
 
-        grid.Tabs.Fsi.OnEmitting.Add(fun codeToEval -> // TODO unused  till https://github.com/dotnet/fsharp/pull/15957
-            setBackground (fun c -> c.compile)
+        grid.Tabs.Fsi.OnCompiling.Add(fun evalData -> showCompiling evalData.request)
+        grid.Tabs.Fsi.OnCompilingNextPart.Add showCompiling // after a part of the code ran, e.g. a file loaded with #load
+
+        grid.Tabs.Fsi.OnEmitting.Add(fun codeToEval ->
+            setBackground (fun c -> c.running)
             this.Inlines.Clear()
             match codeToEval.editor.FilePath with
             |Deleted fi|SetTo fi ->
