@@ -54,7 +54,8 @@
     <PackageReference Include="FSharp.Compiler.Service" Version="43.13.101" /> <!-- F# 11, from the .NET 11 SDK 11.0.100. (43.13.404 is the F# 10 servicing build of SDK 10.0.404) -->
     <PackageReference Include="FSharp.Core"             Version="11.0.101" /> <!-- FSharp.Compiler.Service pins this exact version -->
 
-    <PackageReference Include="Fittings" Version="0.10.0" />
+    <!-- <PackageReference Include="Fittings" Version="0.11.0" /> TODO: back to the package once Fittings 0.11.0 with PersistentSettings.Reload() is released -->
+    <ProjectReference Include="../Fittings/Src/Fittings.fsproj" />
     <PackageReference Include="AvalonLog" Version="0.22.0" /> <!-- includes AvalonEditB -->
     <!-- <ProjectReference Include="../AvalonLog/AvalonLog.fsproj" /> -->
 

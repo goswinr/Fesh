@@ -193,6 +193,10 @@ type Log private () =
 
     member internal _.FinishLogSetup(config:Config)=
         setLineWrap( config.Settings.GetBool ("logHasLineWrap", false) ) // no wrap by default
+        config.Settings.Reloaded.Add (fun keys -> // the Settings.txt file was changed by another program
+            if Array.contains "logHasLineWrap" keys then
+                setLineWrap( config.Settings.GetBool ("logHasLineWrap", false) )
+            )
         log.FontSize  <- config.Settings.GetFloat ("SizeOfFont" , Fesh.StyleState.fontSize )
         let hiLi = new SelectionHighlighterLog(log.AvalonEdit)
         // to clear selection highlighter marks first , before opening the search window. if they would be the same as the search word.

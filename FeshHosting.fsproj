@@ -92,7 +92,8 @@
     <PackageReference Include="Microsoft.VisualBasic" Version="10.3.0" Condition="'$(TargetFramework)' == 'net472'" /> <!-- to move files to the recycle bin instead of deleting them -->
     <PackageReference Include="System.Private.Uri" Version="4.3.2" Condition="'$(TargetFramework)' == 'net472'" />    <!-- warning NU1903: Package 'System.Private.Uri' 4.3.0 has a known high severity vulnerability, https://github.com/advisories/GHSA-5f2m-466j-3848 -->
 
-	  <PackageReference Include="Fittings" Version="0.10.0" />
+	  <!-- <PackageReference Include="Fittings" Version="0.11.0" /> TODO: back to the package once Fittings 0.11.0 with PersistentSettings.Reload() is released -->
+	  <ProjectReference Include="../Fittings/Src/Fittings.fsproj" />
 	  <PackageReference Include="AvalonLog" Version="0.22.0" /> <!-- includes AvalonEditB -->
 
     <PackageReference Include="NuGet.Protocol"   Version="7.9.0" /> <!-- to find the latest version of packages in #r "nuget: ..." lines -->
