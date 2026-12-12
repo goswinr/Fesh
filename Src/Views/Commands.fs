@@ -239,7 +239,7 @@ type Commands (grid:TabsAndLog, statusBar:FeshStatusBar)  =
 
     let isEse (_:obj) = tabs.Current.Editor.AvaEdit.SelectionLength > 0 // Editor
     let isLse (_:obj) = log.AvalonLog.Selection.Length > 0 // Log
-    let isAsy (_:obj) = fsi.State = Evaluating && fsi.Mode.IsAsync
+    let isAsy (_:obj) = (fsi.State = Evaluating || fsi.State = Compiling) && fsi.Mode.IsAsync
 
 
     // NOTE :--------------------------------------------------------------------

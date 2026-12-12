@@ -112,6 +112,43 @@ module DotnetSdk =
                 else Some $"#r \"nuget: ...\" lines need the .NET SDK, but there is none next to {exe}\r\n{install}"
         with _ -> None // don't explain anything if the check itself fails
 
+/// An evaluation that FSI compiles or runs now, with the time it spent in each phase.
+/// FSI first compiles the code, then runs it. Code with #load, or with a directive like #r between other code, is done in parts.
+/// Each part is compiled and then run, so the phase switches back and forth.
+type internal RunningEval (request:EvalRequest) =
+    let timer = Fesh.Timer()
+    let mutable isRunning = false
+    let mutable hasRun = false
+    let mutable switchedAt = TimeSpan.Zero // timer.Elapsed at the last switch of the phase
+    let mutable compiled = TimeSpan.Zero   // the time of all finished compile phases
+    let mutable ran = TimeSpan.Zero        // the time of all finished run phases
+
+    member _.Request = request
+
+    /// The managed thread id of the thread that evaluates the code. -1 before and after the evaluation.
+    member val ThreadId = -1 with get, set
+
+    /// Switches between compiling and running. Returns false if it is in this phase already.
+    member _.SwitchTo(running:bool) =
+        if running = isRunning then
+            false
+        else
+            let now = timer.Elapsed
+            if isRunning then ran <- ran + (now - switchedAt)
+            else              compiled <- compiled + (now - switchedAt)
+            switchedAt <- now
+            isRunning <- running
+            hasRun <- hasRun || running
+            true
+
+    /// The time since the start, split into compiling and running, e.g. '1.23 s, compiling 900.1 ms and running 329.9 ms (GC gen0: 3, gen1: 0, gen2: 0)'.
+    member _.TimingText =
+        let current = timer.Elapsed - switchedAt
+        let compiled, ran = if isRunning then compiled, ran + current else compiled + current, ran
+        if hasRun then sprintf "%s, compiling %s and running %s (GC %s)" timer.TimeText (Fesh.Timer.Format compiled) (Fesh.Timer.Format ran) timer.GCText
+        else           sprintf "%s, compiling only (GC %s)" timer.TimeText timer.GCText
+
+
 #nowarn "44" // Runtime.ControlledExecution.Run is obsolete (SYSLIB0046), but it is the only way to cancel a running evaluation on .NET
 
 type Fsi private (config:Config) =
@@ -120,6 +157,7 @@ type Fsi private (config:Config) =
     ///FSI events
     let compilingEv      = new Event<EvalData>()
     let emittingEv       = new Event<EvalRequest>()
+    let compilingNextEv  = new Event<EvalRequest>()
     let canceledEv       = new Event<EvalRequest>()
     let completedOkEv    = new Event<EvalRequest>()
     let runtimeErrorEv   = new Event<EvalRequest * Exception>()
@@ -159,12 +197,44 @@ type Fsi private (config:Config) =
 
     let mutable pendingEval :option<EvalData> = None // for storing evaluations that are triggered before fsi is ready
 
-    /// The evaluation that is compiling or running now, for the OnCanceled event.
-    /// With its timer if 'printTimings=True' is in the Settings.txt file.
-    let mutable runningEval :option<EvalRequest * Fesh.Timer option> = None
+    /// The evaluation that is compiling or running now, for the OnCanceled event and for switching between compiling and running.
+    let mutable runningEval : RunningEval option = None
 
-    /// A timer if 'printTimings=True' is in the Settings.txt file. Off by default, there is no UI for it.
-    let timerIfOn () = if config.Settings.GetBool (Fesh.Timer.SettingsStr, false) then Some (Fesh.Timer()) else None
+    /// True if 'printTimings=True' is in the Settings.txt file. Off by default, there is no UI for it.
+    let timingsOn () = config.Settings.GetBool (Fesh.Timer.SettingsStr, false)
+
+    /// A timer if 'printTimings=True' is in the Settings.txt file.
+    let timerIfOn () = if timingsOn() then Some (Fesh.Timer()) else None
+
+    /// Finds when FSI starts to run the compiled code: FSharp.Compiler.Service starts the activity 'Run Bindings' right before.
+    /// Any other activity of FCS on the thread of the evaluation after that means that FSI compiles the next part of the code.
+    /// The background type checker runs on other threads, so its activities are ignored.
+    /// All of this happens in Sample, which returns None, so FCS never creates an Activity for this listener,
+    /// and Activity.Current stays unchanged for the code of the script.
+    /// The listener lives as long as the process, like the single instance of Fsi.
+    let _activityListener =
+        let onActivity (name:string) =
+            try
+                match runningEval with
+                | Some r when r.ThreadId = Thread.CurrentThread.ManagedThreadId ->
+                    let toRunning = name = "Run Bindings"
+                    if r.SwitchTo toRunning then
+                        state <- if toRunning then Evaluating else Compiling
+                        SyncWpf.doSync (fun () -> // async, it does not block the evaluation
+                            match runningEval with
+                            | Some c when Object.ReferenceEquals(c, r) -> // not if it was canceled meanwhile
+                                if toRunning then emittingEv.Trigger r.Request
+                                else              compilingNextEv.Trigger r.Request
+                            | _ -> ()
+                            )
+                | _ -> ()
+            with _ -> () // never let the compiler fail because of this
+        let listener =
+            new Diagnostics.ActivityListener(
+                ShouldListenTo = (fun src -> src.Name = ActivityNames.FscSourceName || src.Name = ActivityNames.ProfiledSourceName),
+                Sample = (fun opts -> onActivity opts.Name; Diagnostics.ActivitySamplingResult.None))
+        Diagnostics.ActivitySource.AddActivityListener listener
+        listener
 
     /// Why  #r "nuget: ..."  lines can't work, if no .NET SDK was found. Checked on startup and on each reset, see checkSdk.
     let mutable missingSdk : string option = None
@@ -245,9 +315,9 @@ type Fsi private (config:Config) =
             if abortEvaluation thread then
                 let canceled = runningEval
                 runningEval <- None
-                let duration = canceled |> Option.bind snd |> Option.map (fun t -> t.Text)
+                let duration = if timingsOn() then canceled |> Option.map (fun r -> r.TimingText) else None
                 SyncWpf.doSync( fun () ->
-                    canceled |> Option.iter (fun (r, _) -> canceledEv.Trigger r) // None if no evaluation was running, e.g. on a reset
+                    canceled |> Option.iter (fun r -> canceledEv.Trigger r.Request) // None if no evaluation was running, e.g. on a reset
                     match duration with
                     | Some d -> log.PrintfnInfoMsg "\r\nFSI evaluation was canceled by user after %s" d
                     | None   -> log.PrintfnInfoMsg "\r\nFSI evaluation was canceled by user!"
@@ -397,7 +467,7 @@ type Fsi private (config:Config) =
             // Then the state belongs to the next evaluation. The cancel has set the state to Ready and triggered isReadyEv already.
             let isCurrent =
                 match runningEval with
-                | Some (r, _) when Object.ReferenceEquals(r, codeToEv) ->
+                | Some r when Object.ReferenceEquals(r.Request, codeToEv) ->
                     runningEval <- None
                     state <- Ready
                     isReadyEv.Trigger()
@@ -531,10 +601,11 @@ type Fsi private (config:Config) =
     [< Runtime.ExceptionServices.HandleProcessCorruptedStateExceptions >] //to handle AccessViolationExceptions too //https://stackoverflow.com/questions/3469368/how-to-handle-accessviolationexception/4759831
     #endif
     [< Security.SecurityCritical >]
-    let evalSave (session:FsiEvaluationSession, evalData:EvalData, evalMode:FsiSyncMode, timer:Fesh.Timer option) =
+    let evalSave (session:FsiEvaluationSession, evalData:EvalData, evalMode:FsiSyncMode, running:RunningEval) =
         // Cancellation of async evaluations: on .NET Framework via Thread.Abort(), on .NET via ControlledExecution, see evalCancellable.
         // The cancellationToken argument of session.EvalInteractionNonThrowing does not stop running code, FCS only checks it between interactions.
-        state <- Evaluating // actually this happens later better use: TODO: https://github.com/dotnet/fsharp/pull/15957
+        // The state stays Compiling till FCS starts to run the code, see _activityListener.
+        running.ThreadId <- Thread.CurrentThread.ManagedThreadId
         let evaluatedTo, errs =
             try
                 // With the full path instead of just the file name __SOURCE_DIRECTORY__ does not depend on Environment.CurrentDirectory (see Tabs.fs).
@@ -552,10 +623,11 @@ type Fsi private (config:Config) =
                 | InSync    -> evalNow() // can't be canceled
                 | AsyncMode -> evalCancellable evalNow
             finally // also runs on a Thread.Abort()
+                running.ThreadId <- -1 // no more switches between compiling and running
                 lock sessionsInUse (fun () ->
                     sessionsInUse.Remove session |> ignore // added in eval
                     disposeIfReplacedAndUnused session)
-        let duration = timer |> Option.map (fun t -> t.Text) // read here, so that switching back to the UI thread is not included
+        let duration = if timingsOn() then Some running.TimingText else None // read here, so that switching back to the UI thread is not included
         handeleEvaluationResult(evaluatedTo, errs, evalData, evalMode, duration)
 
     let eval(evalData:EvalData) :unit =
@@ -574,8 +646,8 @@ type Fsi private (config:Config) =
                 |Some session ->
                     lock sessionsInUse (fun () -> sessionsInUse.Add session) // already here, so that a reset before evalSave starts does not dispose it. Removed in evalSave.
                     state <- Compiling
-                    let timer = timerIfOn()
-                    runningEval <- Some (evalData.request, timer)
+                    let running = RunningEval evalData.request
+                    runningEval <- Some running
                     //codeInEval <- Some codeToEv
                     compilingEv.Trigger(evalData) // do always sync, to show "FSI is running" immediately
 
@@ -626,7 +698,7 @@ type Fsi private (config:Config) =
                             //setDir session fi
                             //setFileAndLine session code.fromLine fi // TODO both fail ??
 
-                        evalSave(session, evalData, evalMode, timer)
+                        evalSave(session, evalData, evalMode, running)
                         }
                     Async.StartImmediate(asyncEval)
 
@@ -859,13 +931,20 @@ type Fsi private (config:Config) =
         |InSync     ->  this.SetMode AsyncMode
 
 
-    ///Triggered whenever code is sent to Fsi for compilation and evaluation, is followed by OnEmitting
+    /// Triggered once for each evaluation, when the code is sent to FSI for compilation and evaluation.
+    /// It is followed by OnEmitting if the code compiles.
     [<CLIEvent>]
     member this.OnCompiling = compilingEv.Publish
 
-    ///Triggered whenever code sent has compiled and will be evaluated now
+    /// Triggered when FSI has compiled the code and starts to run it.
+    /// Code with #load, or with a directive like #r between other code, is done in parts.
+    /// Then this is triggered for each part, and OnCompilingNextPart before each further part.
     [<CLIEvent>]
     member this.OnEmitting = emittingEv.Publish
+
+    /// Triggered when FSI has run a part of the code and starts to compile the next part, see OnEmitting.
+    [<CLIEvent>]
+    member this.OnCompilingNextPart = compilingNextEv.Publish
 
     /// Interactive evaluation was canceled because of a runtime error or compiler error.
     /// Carries the request that failed and the exception.
