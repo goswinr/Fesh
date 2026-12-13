@@ -74,27 +74,27 @@ jobs:
 
     # now packages with suffix:
 
-    # all of this is only needed because  <TargetFrameworks>net8.0-windows;net472</TargetFrameworks> does no make a valid nuget package for net48
-    # so we make a separate build for net8 and net472 and net9 and net10 and net11
+    # all of this is only needed because  <TargetFrameworks>net8.0-windows;net48</TargetFrameworks> does no make a valid nuget package for net48
+    # so we make a separate build for net8 and net48 and net9 and net10 and net11
 
-    - name: Set target framework to net472 in FeshHosting.fsproj
+    - name: Set target framework to net48 in FeshHosting.fsproj
       run: |
         $projFile = Get-Content -Path FeshHosting.fsproj -Raw
-        $projFile = $projFile -replace "<TargetFramework>.*?</TargetFramework>", "<TargetFramework>net472</TargetFramework>"
+        $projFile = $projFile -replace "<TargetFramework>.*?</TargetFramework>", "<TargetFramework>net48</TargetFramework>"
         Set-Content -Path FeshHosting.fsproj -Value $projFile -NoNewline
 
-    - name : Set -net472 suffix in changelog
+    - name : Set -net48 suffix in changelog
       run: |
         $v = $env:GITHUB_REF_NAME
         $content = Get-Content -Path CHANGELOG.md -Raw
-        $content = $content -replace [regex]::Escape($v), "$v-net472"
+        $content = $content -replace [regex]::Escape($v), "$v-net48"
         Set-Content -Path CHANGELOG.md -Value $content -NoNewline
 
-    - name: Dotnet build FeshHosting for net472
-      run: dotnet build FeshHosting.fsproj --configuration Release --output bin/publishNuget/net472
+    - name: Dotnet build FeshHosting for net48
+      run: dotnet build FeshHosting.fsproj --configuration Release --output bin/publishNuget/net48
 
 
-    # now that net472 is done do the same for net8
+    # now that net48 is done do the same for net8
     - name: Set target framework to net8 in FeshHosting.fsproj
       run: |
         $projFile = Get-Content -Path FeshHosting.fsproj -Raw
@@ -105,7 +105,7 @@ jobs:
       run: |
         $v = $env:GITHUB_REF_NAME
         $content = Get-Content -Path CHANGELOG.md -Raw
-        $content = $content -replace [regex]::Escape("$v-net472"), "$v-net8"
+        $content = $content -replace [regex]::Escape("$v-net48"), "$v-net8"
         Set-Content -Path CHANGELOG.md -Value $content -NoNewline
 
     - name: Dotnet build FeshHosting for net8
@@ -188,7 +188,7 @@ jobs:
         $v = $env:GITHUB_REF_NAME
         $packages =
           "net11/Fesh.$v", # the package without suffix is net11 too
-          "net472/Fesh.$v-net472",
+          "net48/Fesh.$v-net48",
           "net8/Fesh.$v-net8",
           "net9/Fesh.$v-net9",
           "net10/Fesh.$v-net10",

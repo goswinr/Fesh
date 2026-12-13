@@ -7,12 +7,12 @@
 
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms><!--inherited from Avalonedit ?-->
-    <!-- using TargetFrameworks = net472;net8.0-windows somehow the resultant nuget from multiple target frameworks
+    <!-- using TargetFrameworks = net48;net8.0-windows somehow the resultant nuget from multiple target frameworks
     does get unified to 8.0 and does not work on net48 so for now the the releaseNuget.yml action
-    will change this and also publish a net472,net8,net9,net10,net11 nuget separately: -->
+    will change this and also publish a net48,net8,net9,net10,net11 nuget separately: -->
     <TargetFramework>net8.0-windows</TargetFramework> <!-- use the lowest F# here by default, will be replace by other versions in releaseNuget.yml -->
 
-    <DefineConstants Condition="'$(TargetFramework)' == 'net472'">NETFRAMEWORK</DefineConstants> <!-- so thread.Abort() can be used -->
+    <DefineConstants Condition="'$(TargetFramework)' == 'net48'">NETFRAMEWORK</DefineConstants> <!-- so thread.Abort() can be used -->
     <DefineConstants Condition="'$(TargetFramework)' == 'net8.0-windows'">NET8</DefineConstants> <!-- so that caret in GetProjectOptionsFromScript can be skipped-->
     <DefineConstants Condition="'$(TargetFramework)' == 'net11.0-windows'">FSHARP11</DefineConstants> <!-- FSharp.Compiler.Service 43.13 API: RichText in tooltips, TextTag.UnresolvedName -->
 
@@ -62,7 +62,7 @@
   <!-- build the NET core nuget for F#8 so that dependencies like System.Diagnostics.DiagnosticSource are also for net8 and load properly in Rhino and Revit:
   see https://github.com/dotnet/fsharp/issues/19174
   Use Include not Update for FSharp.Core because of DisableImplicitFSharpCoreReference=true-->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net472'"> <!-- net472 can use the latest versions -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'"> <!-- net48 can use the latest versions -->
     <PackageReference Include="FSharp.Compiler.Service" Version="43.12.401" />
     <PackageReference Include="FSharp.Core"             Version="10.1.401" /> <!-- FSharp.Compiler.Service pins this exact version -->
   </ItemGroup>
@@ -89,11 +89,10 @@
     <!-- SourceLink is built into the .NET 8+ SDK, no Microsoft.SourceLink.GitHub package needed -->
     <PackageReference Include="Ionide.KeepAChangelog.Tasks" Version="0.4.0" PrivateAssets="all" />
 
-    <PackageReference Include="Microsoft.VisualBasic" Version="10.3.0" Condition="'$(TargetFramework)' == 'net472'" /> <!-- to move files to the recycle bin instead of deleting them -->
-    <PackageReference Include="System.Private.Uri" Version="4.3.2" Condition="'$(TargetFramework)' == 'net472'" />    <!-- warning NU1903: Package 'System.Private.Uri' 4.3.0 has a known high severity vulnerability, https://github.com/advisories/GHSA-5f2m-466j-3848 -->
+    <PackageReference Include="Microsoft.VisualBasic" Version="10.3.0" Condition="'$(TargetFramework)' == 'net48'" /> <!-- to move files to the recycle bin instead of deleting them -->
+    <PackageReference Include="System.Private.Uri" Version="4.3.2" Condition="'$(TargetFramework)' == 'net48'" />    <!-- warning NU1903: Package 'System.Private.Uri' 4.3.0 has a known high severity vulnerability, https://github.com/advisories/GHSA-5f2m-466j-3848 -->
 
-	  <!-- <PackageReference Include="Fittings" Version="0.11.0" /> TODO: back to the package once Fittings 0.11.0 with PersistentSettings.Reload() is released -->
-	  <ProjectReference Include="../Fittings/Src/Fittings.fsproj" />
+	  <PackageReference Include="Fittings" Version="0.11.0" />
 	  <PackageReference Include="AvalonLog" Version="0.22.0" /> <!-- includes AvalonEditB -->
 
     <PackageReference Include="NuGet.Protocol"   Version="7.9.0" /> <!-- to find the latest version of packages in #r "nuget: ..." lines -->

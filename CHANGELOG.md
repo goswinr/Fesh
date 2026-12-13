@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - installs and updates of the standalone app are counted: on the first start after an install with the Setup.exe, and after each update, Fesh downloads a tiny text file from the GitHub release `counts` once, so that the download count of GitHub shows the number. No data about you or your scripts is sent, and the hosting package doesn't do this
 - the settings are reloaded when the Settings.txt file is changed in another editor. The theme, the font size, the line wrap of the log and the split and sizes of the editor and log change right away, the log lists the changed settings and those that need a restart, like `IndentationSize`
 ### Changed
+- the hosting NuGet package for .NET Framework targets net48 instead of net472, so its version suffix is `-net48` instead of `-net472`. Hosts on .NET Framework 4.7.2 are not supported anymore
 - the buttons of the search panel have icons in the style of the menu: a magnifier with an arrow down or up to find the next or previous match, and the Replace icon of the menu to replace the next match or, with a stack of boxes, all matches. They change color with the theme. Needs AvalonEditB `2.6.0`
 
 ## [0.38.0] - 2026-11-22
