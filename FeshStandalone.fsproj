@@ -48,14 +48,13 @@
 
     <PackageReference Include="Microsoft.VisualBasic" Version="10.3.0" Condition="'$(TargetFramework)' == 'net48'" /> <!-- to move files to the recycle bin instead of deleting them -->
     <PackageReference Include="System.Private.Uri" Version="4.3.2" Condition="'$(TargetFramework)' == 'net48'" />    <!-- warning NU1903: Package 'System.Private.Uri' 4.3.0 has a known high severity vulnerability, https://github.com/advisories/GHSA-5f2m-466j-3848 -->
-    <!-- F# 11 for all targets, also net8 and net10: AvalonLog 0.21 needs FSharp.Core 10.1 and Fittings 0.10 needs FSharp.Core 9.0.
-    In an app on .NET they don't load with an older FSharp.Core, so the F# 8 of the net8 hosting build doesn't work here.
+    <!-- F# 11 for all targets, also net8 and net10: AvalonLog 0.21 needs FSharp.Core 10.1 (Fittings 0.11 works with FSharp.Core 6.0.7 and newer).
+    In an app on .NET it doesn't load with an older FSharp.Core, so the F# 8 of the net8 hosting build doesn't work here.
     (Hosts like Rhino resolve assemblies by name only.) Its System.* dependencies (10.0.x) have net8.0 builds. -->
     <PackageReference Include="FSharp.Compiler.Service" Version="43.13.101" /> <!-- F# 11, from the .NET 11 SDK 11.0.100. (43.13.404 is the F# 10 servicing build of SDK 10.0.404) -->
     <PackageReference Include="FSharp.Core"             Version="11.0.101" /> <!-- FSharp.Compiler.Service pins this exact version -->
 
-    <!-- <PackageReference Include="Fittings" Version="0.11.0" /> TODO: back to the package once Fittings 0.11.0 with PersistentSettings.Reload() is released -->
-    <ProjectReference Include="../Fittings/Src/Fittings.fsproj" />
+    <PackageReference Include="Fittings" Version="0.11.0" />
     <PackageReference Include="AvalonLog" Version="0.22.0" /> <!-- includes AvalonEditB -->
     <!-- <ProjectReference Include="../AvalonLog/AvalonLog.fsproj" /> -->
 

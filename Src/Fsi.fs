@@ -27,7 +27,7 @@ type FsiSyncMode  =
 
 type FsiIsCancelingIsOk =
     | NotEvaluating // Nothing can be cancelled because no evaluation is running
-    | YesAsync // an async evaluation on net472 or net48 is running, it can be cancelled via thread.Abort(), on net7 can be cancelled via ControlledExecution.Run
+    | YesAsync // an async evaluation on .NET Framework is running, it can be cancelled via thread.Abort(), on .NET via ControlledExecution.Run
     | UserDoesntWantTo // Don't cancel because the user actually doesn't want to cancel
     | NotPossibleSync // Not-Possible-Sync because during sync eval the UI should be frozen anyway and this request should not be happening
 
@@ -290,7 +290,7 @@ type Fsi private (config:Config) =
                 // So for an evaluation in a Thread.Sleep or another blocking call, Cancel() on the UI thread would freeze the UI till the call returns.
                 Thread((fun () -> cts.Cancel()), IsBackground = true).Start()
                 true
-            | None -> false // also always in a net472 build running on .NET, it has no ControlledExecution
+            | None -> false // also always in a net48 build running on .NET, it has no ControlledExecution
         else
             #if NETFRAMEWORK //the definition of NETFRAMEWORK is only needed to avoid a compiler error on netCore, the actual runtime detection happens in Config.fs
                 thread.Abort()

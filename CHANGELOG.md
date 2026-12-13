@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - print timings to the log, off by default, turn them on with `printTimings=True` in the Settings.txt file: the startup of Fesh until the window is shown, until its first render and until FSI is ready (from the start of the process, or for the hosted editor from its creation), the time from showing the window to its first render, the creation of the FSI session on startup and on each reset, and each evaluation, split into compiling and running, also when it fails or is canceled. Each time comes with the number of garbage collections, like `#time "on"` in FSI
 - the settings are reloaded when the Settings.txt file is changed in another editor. The theme, the font size, the line wrap of the log and the split and sizes of the editor and log change right away, the log lists the changed settings and those that need a restart, like `IndentationSize`
 ### Changed
+- the hosting NuGet package for .NET Framework targets net48 instead of net472, so its version suffix is `-net48` instead of `-net472`. Hosts on .NET Framework 4.7.2 are not supported anymore
 - the buttons of the search panel have icons in the style of the menu: a magnifier with an arrow down or up to find the next or previous match, and the Replace icon of the menu to replace the next match or, with a stack of boxes, all matches. They change color with the theme. Needs AvalonEditB `2.6.0`
 
 ## [0.38.0] - 2026-11-22

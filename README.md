@@ -150,9 +150,9 @@ dotnet run --project FeshStandalone.fsproj -f net11.0-windows
 ## How to host Fesh in another app
 
 Use the NuGet package [Fesh](https://www.nuget.org/packages/Fesh/).
-Each release has a package version for each runtime: one with a `-net472`, `-net8`, `-net9`, `-net10` or `-net11` suffix.
+Each release has a package version for each runtime: one with a `-net48`, `-net8`, `-net9`, `-net10` or `-net11` suffix.
 The version without a suffix is for .NET 11.
-Each .NET version comes with its own F# version: F# 8 for `-net8`, F# 9 for `-net9`, F# 10 for `-net10` and F# 11 for `-net11`. `-net472` uses F# 10.
+Each .NET version comes with its own F# version: F# 8 for `-net8`, F# 9 for `-net9`, F# 10 for `-net10` and F# 11 for `-net11`. `-net48` uses F# 10.
 
 Use the package for the .NET version that your host app runs on.
 The F# compilers of the newer packages need newer versions of `System.Reflection.Metadata`, `System.Collections.Immutable` and `System.Diagnostics.DiagnosticSource` than .NET 8 has.
