@@ -90,14 +90,17 @@ jobs:
       # </Target>
       id: check_version
       shell: bash
+      # the tag name comes in as an environment variable, so it is never pasted into the script text
+      env:
+        TAG_NAME: ${{ github.ref_name }}
       run: | #shell
         CHANGELOG_VERSION=$(cat ./bin/ChangelogVersion.txt | tr -d '[:space:]')
-        if [ "${{ github.ref_name }}" != "$CHANGELOG_VERSION" ]; then
-          echo "Version mismatch: git tag (${{ github.ref_name }}) and version in CHANGELOG.md ($CHANGELOG_VERSION) are not the same."
+        if [ "$TAG_NAME" != "$CHANGELOG_VERSION" ]; then
+          echo "Version mismatch: git tag ($TAG_NAME) and version in CHANGELOG.md ($CHANGELOG_VERSION) are not the same."
           exit 1
         fi
         echo "CHANGELOG_VERSION=$CHANGELOG_VERSION"
-        echo "github.ref_name=${{ github.ref_name }}"
+        echo "github.ref_name=$TAG_NAME"
         echo "Version check of git tag and CHANGELOG.md passed successfully."
 
     - name: Azure login

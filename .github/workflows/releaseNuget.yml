@@ -13,6 +13,11 @@ permissions:
 jobs:
   publish:
     runs-on: windows-latest
+    # Run in a GitHub Environment, so that required reviewers or tag limits can gate who publishes to nuget.org.
+    # Add them to the environment 'releaseNuget' in repo Settings -> Environments. Without them, anyone who can push a tag publishes.
+    # The Trusted Publishing policy on nuget.org has no environment set, so it accepts this one.
+    environment:
+      name: releaseNuget
     permissions:
       contents: read
       # Required for nuget.org Trusted Publishing (OIDC): lets the runner request a short-lived
