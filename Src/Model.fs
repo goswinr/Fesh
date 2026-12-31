@@ -99,10 +99,17 @@ type ErrorsBySeverity = {
     errorsAndWarnings  : ResizeArray<Diagnostics.FSharpDiagnostic>
     }
 
+/// A file on disk that a check result depends on, e.g. from #r or #load, and its last write time (UTC) when it was checked.
+type FileStamp = {
+    path      :string
+    lastWrite :DateTime
+    }
+
 /// The Results from FSharp.Compiler.Service
 type FullCheckResults = {
     parseRes    :FSharpParseFileResults
     checkRes    :FSharpCheckFileResults
+    dependencies:FileStamp[]
     errors      :ErrorsBySeverity
     changeId    :ChangeId
     editor      :TextEditor

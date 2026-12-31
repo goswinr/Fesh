@@ -176,6 +176,17 @@ module DocChangeMark =
         }
         |> Async.Start
 
+    /// Starts a new check of the unchanged code, with the next change id, that cancels a check that is still running.
+    /// It uses 0 as caret line, so that the packages of all #r "nuget: ..." lines get resolved.
+    /// Returns false while the completion window is open, because a check starts anyway when it closes.
+    /// Must be called from UI thread only
+    let tryRecheck (iEd:IEditor, drawServ:DrawingServices, state:InteractionState) : bool =
+        match state.DocChangedConsequence with
+        | WaitForCompletions -> false
+        | React ->
+            updateAllTransformersAsync (iEd, drawServ, state, state.Increment(), 0)
+            true
+
 type ShowAutocomplete = DoNothing | JustMark| ShowOnlyDU | ShowAll | DeclModifiers | ShowDirectives | ShowNugetPackages
 
 

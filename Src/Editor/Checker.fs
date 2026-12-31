@@ -15,7 +15,34 @@ open FSharp.Compiler.EditorServices
 type ParseCheckRes = {
     parseRes :FSharpParseFileResults
     checkRes :FSharpCheckFileResults
+    dependencies :FileStamp[]
     }
+
+/// To find out if a file that a script uses via #r or #load changed on disk after the script was checked.
+[<RequireQualifiedAccess>]
+module FileStamps =
+
+    /// Files that don't exist have a constant time in the year 1601, so a file that gets created or deleted counts as changed too.
+    let private lastWrite (path:string) =
+        try IO.File.GetLastWriteTimeUtc path
+        with _ -> DateTime.MinValue // e.g. for invalid characters in the path on .NET Framework
+
+    /// checkStarted: the UTC time before the type checker read the files.
+    let get (checkStarted:DateTime, opts:FSharpProjectOptions, checkRes:FSharpCheckFileResults) : FileStamp[] =
+        [|
+        yield! checkRes.DependencyFiles // includes the missing files of #r, but not those of #load
+        for _, _, path in opts.OriginalLoadReferences do path // the full paths, includes missing files and those loaded by other files
+        |]
+        |> Array.distinct
+        |> Array.map (fun path ->
+            let t = lastWrite path
+            // A file written during the check might have been read before that. So don't use its new time, then it counts as changed:
+            let writtenDuringCheck = t >= checkStarted && t <= DateTime.UtcNow
+            { path = path; lastWrite = if writtenDuringCheck then DateTime.MinValue else t })
+
+    /// Reads the time of each file again. Don't call this on the UI thread, the files might be on a slow network drive.
+    let anyChanged (stamps:FileStamp[]) : bool =
+        stamps |> Array.exists (fun s -> lastWrite s.path <> s.lastWrite)
 
 type PositionInCodeEx =
     {
@@ -167,7 +194,7 @@ module FsCheckerUtil =
                 return None
         } |> Async.RunSynchronously
 
-    let parseAndCheckImpl (fsChecker:FSharpChecker) fileFsx sourceText options: option<ParseCheckRes> =
+    let parseAndCheckImpl (fsChecker:FSharpChecker) fileFsx sourceText options (checkStarted:DateTime) : option<ParseCheckRes> =
         async {
             try
                 // IFeshLog.log.PrintfnColor 100 100 200 $"C4-checkCode id {thisId}: ParseAndCheckFileInProject"
@@ -175,7 +202,7 @@ module FsCheckerUtil =
                 match checkAnswer with
                 | FSharpCheckFileAnswer.Succeeded checkRes ->
                     // IFeshLog.log.PrintfnColor 100 100 200 $"C5-checkCode id {thisId} = !checkId {!checkId}: FSharpCheckFileAnswer.Succeeded"
-                    return Some { parseRes=parseRes; checkRes=checkRes}
+                    return Some { parseRes=parseRes; checkRes=checkRes; dependencies=FileStamps.get(checkStarted, options, checkRes)}
 
                 | FSharpCheckFileAnswer.Aborted  ->
                     IFeshLog.log.PrintfnAppErrorMsg "FSharpChecker.ParseAndCheckFileInProject(filepath, 0, sourceText , options) returned: FSharpCheckFileAnswer.Aborted\r\nFSharpParseFileResults is: %A" parseRes
@@ -218,10 +245,11 @@ type Checker private ()  =
             let  fileFsx    = FsCheckerUtil.getFsxFileNameForChecker filePath
             let! _ = ok()
             let  sourceText = Text.SourceText.ofString code
+            let  checkStarted = DateTime.UtcNow // before getOptions, because it reads the files of #load already
             let! opts = FsCheckerUtil.getOptions(fsChecker.Value, state.Config, fileFsx, sourceText, caretLineNumber)
             projectOptions <- Some opts
             let! _ = ok()
-            let! checkRes = FsCheckerUtil.parseAndCheckImpl fsChecker.Value fileFsx sourceText opts
+            let! checkRes = FsCheckerUtil.parseAndCheckImpl fsChecker.Value fileFsx sourceText opts checkStarted
             let! _ = ok()
             return checkRes
             }
@@ -261,6 +289,7 @@ type Checker private ()  =
                     {
                     parseRes = parseCheckRes.parseRes
                     checkRes = parseCheckRes.checkRes
+                    dependencies = parseCheckRes.dependencies
                     errors   = errs
                     changeId = changeId
                     editor   = ed.AvaEdit

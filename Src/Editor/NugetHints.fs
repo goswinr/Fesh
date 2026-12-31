@@ -89,15 +89,56 @@ type NugetHintLayer(tv:TextView) =
         finalSize
 
 
+/// The type check after an edit skips the packages on the edited line, so that they are not restored while typing.
+/// This remembers the edited  #r "nuget: ..."  line, and checks again when the caret leaves it. Also used if the version hints are turned off.
+/// tryRecheck starts a type check that also resolves the packages on the line of the last edit.
+/// It returns false if no check can be started now, e.g. while the completion window is open.
+type NugetRecheck (ed:TextEditor, tryRecheck: unit -> bool) =
+
+    /// The #r "nuget: ..." line that was edited last and not yet included in a type check, or null.
+    let mutable editedNugetLine : DocumentLine = null
+
+    let markEditedLine (a:DocumentChangeEventArgs) =
+        let doc = ed.Document
+        let line = doc.GetLineByOffset a.Offset // the line that the checker treats as the caret line
+        if NugetDirective.isCandidate doc line && (doc.GetText line).Contains "\"nuget:" then
+            editedNugetLine <- line
+
+    let recheckNow () =
+        if tryRecheck() then
+            editedNugetLine <- null
+
+    let recheckIfCaretLeft () =
+        let line = editedNugetLine
+        if not (isNull line) then
+            if line.IsDeleted then
+                editedNugetLine <- null
+            elif ed.TextArea.Caret.Line <> line.LineNumber then
+                // Run it after the current edit is fully processed:
+                // The caret also moves inside the Document.Changed event, possibly before the regular check of that edit got its change ID.
+                ed.Dispatcher.BeginInvoke(DispatcherPriority.Background, Action(fun () ->
+                    if Object.ReferenceEquals(editedNugetLine, line) && not line.IsDeleted && ed.TextArea.Caret.Line <> line.LineNumber then
+                        recheckNow()
+                    )) |> ignore
+
+    do
+        ed.Document.Changed.Add   markEditedLine
+        ed.TextArea.Caret.PositionChanged.Add(fun _ -> recheckIfCaretLeft())
+
+    /// The #r "nuget: ..." line that was edited last and not yet included in a type check, or null.
+    member _.EditedLine with get() = editedNugetLine and set v = editedNugetLine <- v
+
+    /// Checks right away, without waiting for the caret to leave the edited line.
+    /// If that is not possible now, the edited line stays remembered.
+    member _.RecheckNow() = recheckNow()
+
+
 /// Shows a small control after each  #r "nuget: ..."  line:
 /// A green check mark, update/pin buttons, and an optional prerelease or stable downgrade button.
 /// While the versions are looked up for the first time, an animated spinner.
 /// getFolder returns the folder of the script, to find the NuGet.Config files. Or "" if the file is not saved yet.
-/// tryRecheck starts a type check that also resolves the packages on the line of the last edit.
-/// (The normal check after an edit skips them, so that they are not restored while typing.)
-/// It returns false if no check can be started now, e.g. while the completion window is open.
-/// It is called after a click changed a version, and when the caret leaves an edited #r "nuget: ..." line.
-type NugetHints (ed:TextEditor, getFolder: unit -> string, tryRecheck: unit -> bool) =
+/// recheck is used to check again after a click changed a version, or after the casing of a package name was fixed.
+type NugetHints (ed:TextEditor, getFolder: unit -> string, recheck: NugetRecheck) =
 
     /// Shared by all editors: set when the NuGet client assemblies can't be loaded, e.g. because of version conflicts in a hosting app.
     static let mutable disabled = false
@@ -117,31 +158,6 @@ type NugetHints (ed:TextEditor, getFolder: unit -> string, tryRecheck: unit -> b
     /// To wait with the lookups till typing pauses, so that partially typed package names are not looked up.
     let debounce = DispatcherTimer(DispatcherPriority.Background, Interval = TimeSpan.FromMilliseconds 800.0)
 
-    /// The #r "nuget: ..." line that was edited last and not yet included in a type check, or null.
-    let mutable editedNugetLine : DocumentLine = null
-
-    /// The type check after an edit skips the packages on the edited line.
-    /// So remember the line, to check again when the caret leaves it.
-    let markEditedLine (a:DocumentChangeEventArgs) =
-        let doc = ed.Document
-        let line = doc.GetLineByOffset a.Offset // the line that the checker treats as the caret line
-        if NugetDirective.isCandidate doc line && (doc.GetText line).Contains "\"nuget:" then
-            editedNugetLine <- line
-
-    let recheckIfCaretLeft () =
-        let line = editedNugetLine
-        if not (isNull line) then
-            if line.IsDeleted then
-                editedNugetLine <- null
-            elif ed.TextArea.Caret.Line <> line.LineNumber then
-                // Run it after the current edit is fully processed:
-                // The caret also moves inside the Document.Changed event, possibly before the regular check of that edit got its change ID.
-                ed.Dispatcher.BeginInvoke(DispatcherPriority.Background, Action(fun () ->
-                    if Object.ReferenceEquals(editedNugetLine, line) && not line.IsDeleted && ed.TextArea.Caret.Line <> line.LineNumber then
-                        if tryRecheck() then
-                            editedNugetLine <- null
-                    )) |> ignore
-
     /// Re-parse the line on click, it might have changed since the element was created.
     let applyVersion (line:DocumentLine) (version:string) =
         if not line.IsDeleted then
@@ -157,8 +173,7 @@ type NugetHints (ed:TextEditor, getFolder: unit -> string, tryRecheck: unit -> b
                     doc.Insert(line.Offset + d.nameEnd, ", " + version)
                 // The Document.Changed handlers have run, so the regular check of this edit has its change ID already.
                 // Check again right away, the caret might not even be on this line:
-                if tryRecheck() then
-                    editedNugetLine <- null
+                recheck.RecheckNow()
         ed.TextArea.Focus() |> ignore
 
     let makeHintButton (line:DocumentLine) (h:NugetHint) =
@@ -223,7 +238,7 @@ type NugetHints (ed:TextEditor, getFolder: unit -> string, tryRecheck: unit -> b
         if not disabled then
             let folder = getFolder()
             let doc = ed.Document
-            let editedLine = editedNugetLine
+            let editedLine = recheck.EditedLine
             let mutable changedLine : DocumentLine = null
             doc.BeginUpdate()
             try
@@ -239,11 +254,12 @@ type NugetHints (ed:TextEditor, getFolder: unit -> string, tryRecheck: unit -> b
             finally
                 doc.EndUpdate()
                 // Casing does not change package resolution or supersede a pending version edit.
-                editedNugetLine <- editedLine
+                recheck.EditedLine <- editedLine
             // But like any edit, the casing fix starts a type check that skips the packages on its line.
             // Unless a pending edit of a #r line checks again anyway when the caret leaves it, check again right away:
-            if not (isNull changedLine) && isNull editedLine && not (tryRecheck()) then
-                editedNugetLine <- changedLine
+            if not (isNull changedLine) && isNull editedLine then
+                recheck.EditedLine <- changedLine
+                recheck.RecheckNow()
 
     let mutable casingFixPending = false
 
@@ -363,8 +379,6 @@ type NugetHints (ed:TextEditor, getFolder: unit -> string, tryRecheck: unit -> b
         tv.VisualLinesChanged.Add (fun _ -> rebuild())
         tv.ScrollOffsetChanged.Add(fun _ -> layer.InvalidateArrange())
         debounce.Tick.Add         (fun _ -> fetchAll())
-        ed.Document.Changed.Add   markEditedLine
-        ed.TextArea.Caret.PositionChanged.Add(fun _ -> recheckIfCaretLeft())
 
     /// The string used in the settings file: "CheckNugetVersions"
     static member SettingsStr = "CheckNugetVersions"

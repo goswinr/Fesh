@@ -103,6 +103,30 @@ type Tabs(config:Config, log:Log,feshWin:FeshWindow) =
             config.OpenTabs.Save(ed.FilePath , allExistingFileInfos)
             config.RecentlyUsedFiles.AddAndSave(fi)
 
+    /// Checks the unchanged code of the current tab again.
+    let recheckCurrent () =
+        let ed = current.Editor
+        DocChangeMark.tryRecheck(ed, ed.DrawingServices, ed.State) |> ignore<bool>
+
+    /// Relative paths in #r, #I and #load, and __SOURCE_DIRECTORY__, depend on the location of the file.
+    /// So after it changed, the code needs a new check even though the text is the same.
+    let recheckAtNewLocation (t:Tab) =
+        if Object.ReferenceEquals(t, current) then // other tabs get checked when they are selected
+            recheckCurrent()
+
+    /// Checks the current tab again if a file that it uses via #r or #load was changed, created or deleted since the last check.
+    let recheckIfDependenciesChanged () =
+        let ed = current.Editor
+        match ed.FileCheckState with
+        | Done res ->
+            async{
+                if FileStamps.anyChanged res.dependencies then
+                    do! Async.SwitchToContext Fittings.SyncWpf.context
+                    // the id changed if the tab was switched, or the code was edited or checked again in the meantime:
+                    if Object.ReferenceEquals(ed, current.Editor) && ed.State.IsLatest res.changeId then
+                        recheckCurrent()
+                } |> Async.Start
+        | NotChecked | WaitForCompl _ | WaitForErr _ -> () // the running check reads the current files
 
     let workingDirectory () =
         match current.Editor.FilePath with
@@ -133,6 +157,7 @@ type Tabs(config:Config, log:Log,feshWin:FeshWindow) =
                 |SaveNewLocation  ->
                     let oldName = t.Editor.FilePathOrDummyName
                     saveSettingsForNewOpenFile(txt,t,fi,false)
+                    recheckAtNewLocation t
                     log.PrintfnInfoMsg $"The file     {oldName} \r\nwas saved as {fi.FullName}" // 5 spaces to vertically align filename
                 |SaveNewLocationSync ->
                     let oldName = t.Editor.FilePathOrDummyName
@@ -149,6 +174,7 @@ type Tabs(config:Config, log:Log,feshWin:FeshWindow) =
                 |RenameFile ->
                     let oldName = t.Editor.FilePathOrDummyName
                     saveSettingsForNewOpenFile(txt,t,fi,true)
+                    recheckAtNewLocation t
                     log.PrintfnInfoMsg $"File renamed or moved\r\n  from: {oldName}\r\n  to:   {fi.FullName}"
                 true
             with e ->
@@ -425,6 +451,9 @@ type Tabs(config:Config, log:Log,feshWin:FeshWindow) =
 
             )
 
+        // e.g. when coming back from another editor or from building a referenced dll:
+        win.Activated.Add (fun _ -> recheckIfDependenciesChanged())
+
         Theme.Changed.Add (fun () ->
             tabs.BorderBrush <- Theme.tabs.border
             for t in allTabs do t.ApplyTheme()
@@ -462,6 +491,9 @@ type Tabs(config:Config, log:Log,feshWin:FeshWindow) =
     member this.Config = config
 
     member this.Current = current
+
+    /// Checks the unchanged code of the current tab again.
+    member this.RecheckCurrent() = recheckCurrent()
 
     member this.CurrAvaEdit = current.Editor.AvaEdit
 

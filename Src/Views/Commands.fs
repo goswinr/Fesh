@@ -93,7 +93,21 @@ type Commands (grid:TabsAndLog, statusBar:FeshStatusBar)  =
         config.Settings.SaveWithDelay ()
 
     let goToError()            =  ErrorUtil.getNextSegment(curr()) |> Option.iter (fun s -> curr().Folds.GoToOffsetAndUnfold(s.Offset, s.Length, false))
-    let reset()                = if fsi.TryReset() then (log.Clear(); Checker.Reset()) // TryReset asks before cancelling a running evaluation
+
+    /// Set by reset(), to check the current file with the new type checker, but only once the new FSI session is ready:
+    /// its creation runs in the same process, and in a host app it changes the current directory for a moment.
+    let mutable recheckWhenReady = false
+    do
+        fsi.OnIsReady.Add(fun () ->
+            if recheckWhenReady then
+                recheckWhenReady <- false
+                tabs.RecheckCurrent())
+
+    let reset() =
+        if fsi.TryReset() then // TryReset asks before cancelling a running evaluation
+            log.Clear()
+            Checker.Reset()
+            recheckWhenReady <- true // the ready event is raised later, on this UI thread
 
     /// Selects the range in the editor and unfolds it if needed
     let selectRange (ed:Editor, r:FSharp.Compiler.Text.Range) =
