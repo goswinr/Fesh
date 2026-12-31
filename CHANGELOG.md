@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the multiply operator in parentheses `(*)` is no longer highlighted as the start of a comment, e.g. in `List.reduce (*)`
 - nested block comments like `(* a (* b *) c *)`, and block comments that contain `(*)`, are highlighted up to their real end. Brackets in the rest of such a comment are not colored or matched anymore
 - the type checker runs again after a file is saved under a new path or renamed, so that errors from relative paths, e.g. in `#r` or `#load`, are shown or removed right away
-- the type checker runs again when the Fesh window is activated and a file used via `#r` or `#load` was changed, created or deleted in the meantime, e.g. after building a referenced dll or editing a loaded script in another editor
+- the type checker runs again when the Fesh window is activated and a file used via `#r` or `#load` was changed, created or deleted in the meantime, e.g. after editing a loaded script in another editor, or building a referenced dll that no script has run yet (FSI locks the dlls it has loaded until Fesh is closed)
 - "Reset FSI" checks the current file again with the new type checker, before the errors of the previous one stayed until the next edit
 - the package of an edited `#r "nuget: ..."` line is resolved when the cursor leaves the line, also when the version hints are turned off with `CheckNugetVersions=False`
 

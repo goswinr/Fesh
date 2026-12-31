@@ -451,7 +451,8 @@ type Tabs(config:Config, log:Log,feshWin:FeshWindow) =
 
             )
 
-        // e.g. when coming back from another editor or from building a referenced dll:
+        // e.g. when coming back from editing a loaded script in another editor, or from building a referenced dll.
+        // A dll can only be overwritten before a script that uses it was run: the type checker doesn't lock it, but FSI does, until Fesh is closed.
         win.Activated.Add (fun _ -> recheckIfDependenciesChanged())
 
         Theme.Changed.Add (fun () ->
