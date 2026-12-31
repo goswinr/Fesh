@@ -261,9 +261,20 @@
   </RuleSet >
 
   <RuleSet name="InlineCommentSet">
-    <Span color="Comment" ruleSet="_CommentMarkerSet" multiline="true">
-      <Begin>\(\*(?!\))</Begin> <!-- (?!\)) is a negative lookahead for ) , because (*) is the multiply operator and not the start of a comment -->
-      <End>\*\)</End>
+    <!-- block comments can be nested, so the span uses its own RuleSet again for its content.
+     (*) is the multiply operator, or just text if it is inside a comment. It never starts or ends a comment, so exclude it
+     with (?!\)) , a negative lookahead for ) , and with (?&lt;!\() , a negative lookbehind for ( -->
+    <Span color="Comment" ruleSet="_BlockCommentContentSet" multiline="true">
+      <Begin>\(\*(?!\))</Begin>
+      <End>(?&lt;!\()\*\)</End>
+    </Span>
+  </RuleSet >
+
+  <RuleSet name="_BlockCommentContentSet">
+    <Import ruleSet="_CommentMarkerSet"/>
+    <Span color="Comment" ruleSet="_BlockCommentContentSet" multiline="true">
+      <Begin>\(\*(?!\))</Begin>
+      <End>(?&lt;!\()\*\)</End>
     </Span>
   </RuleSet >
 

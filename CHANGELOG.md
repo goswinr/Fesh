@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - the buttons of the search panel have icons in the style of the menu: a magnifier with an arrow down or up to find the next or previous match, and the Replace icon of the menu to replace the next match or, with a stack of boxes, all matches. They change color with the theme. Needs AvalonEditB `2.6.0`
 ### Fixed
 - the multiply operator in parentheses `(*)` is no longer highlighted as the start of a comment, e.g. in `List.reduce (*)`
+- nested block comments like `(* a (* b *) c *)`, and block comments that contain `(*)`, are highlighted up to their real end. Brackets in the rest of such a comment are not colored or matched anymore
 
 ## [0.38.0] - 2026-11-22
 ### Added
