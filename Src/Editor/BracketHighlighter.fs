@@ -74,7 +74,8 @@ module ParseBrackets =
         from:int
         }
 
-    type MuliLineState = RegCode | MultiLineComment | SimpleString| RawAtString | RawTripleString
+    /// The depth of a MultiLineComment is 1 for a comment that is not nested in another comment
+    type MuliLineState = RegCode | MultiLineComment of depth:int | SimpleString| RawAtString | RawTripleString
 
     let findAll(lns:CodeLineTools.CodeLines, id) : ResizeArray<ResizeArray<Bracket>> option=
         let code = lns.FullCode
@@ -137,17 +138,26 @@ module ParseBrackets =
                 else
                     Int32.MaxValue
 
-            let rec skipMultiLineComment chr  i :int =
+            /// Multi line comments can be nested, depth is the count of comments that are open at i.
+            let rec skipMultiLineComment depth i : MuliLineState =
                 if i+1 <= lastIdx then
-                    let next = code[i+1]
-                    match chr, next with
-                    | '*', ')'    -> i+2 // first char after multiline comment
-                    | _           -> skipMultiLineComment next (i+1)
+                    match code[i], code[i+1] with
+                    | '(', '*' ->
+                        if i+2 <= lastIdx && code[i+2] = ')' then
+                            skipMultiLineComment depth (i+3) // (*) is just text inside a comment, it does not open or close one
+                        else
+                            skipMultiLineComment (depth+1) (i+2) // a nested comment starts
+                    | '*', ')' ->
+                        if   depth > 1      then skipMultiLineComment (depth-1) (i+2) // a nested comment ends
+                        elif i+2 <= lastIdx then charLoop code[i+2] (i+2) // first char after multiline comment
+                        else                     RegCode
+                    | _ ->
+                        skipMultiLineComment depth (i+1)
                 else
-                    Int32.MaxValue
+                    MultiLineComment depth // comment flows over to the next line
 
 
-            let rec charLoop chr i : MuliLineState =
+            and charLoop chr i : MuliLineState =
 
                 let inline pushExit      br = brs.Add {kind=br; from = i} ; RegCode
                 let inline pushOne  next br = brs.Add {kind=br; from = i} ; charLoop next      (i+1)
@@ -185,9 +195,9 @@ module ParseBrackets =
                                         brs.Add {kind=ClRound; from = i+2}
                                         if i + 3 <= lastIdx then charLoop code[i+3] (i+3) else RegCode
                                     else
-                                        skipMultiLineComment next2 (i+2) |> flowOnOrOver MultiLineComment
+                                        skipMultiLineComment 1 (i+2)
                                  else
-                                    MultiLineComment //the line ends immediately after (*
+                                    MultiLineComment 1 //the line ends immediately after (*
 
                     | '{','|' -> pushTwo OpAnRec
                     | '[','|' -> pushTwo OpArr
@@ -250,7 +260,7 @@ module ParseBrackets =
                 | RegCode          -> charLoop              code[firstIdx] firstIdx
                 | SimpleString     -> skipString            code[firstIdx] firstIdx |> flowOnOrOver SimpleString
                 | RawAtString      -> skipRawAtString       code[firstIdx] firstIdx |> flowOnOrOver RawAtString
-                | MultiLineComment -> skipMultiLineComment  code[firstIdx] firstIdx |> flowOnOrOver MultiLineComment
+                | MultiLineComment depth -> skipMultiLineComment depth firstIdx
                 | RawTripleString  ->
                     if firstIdx < lastIdx then skipRawTrippleString code[firstIdx] code[firstIdx+1] firstIdx |> flowOnOrOver RawTripleString
                     else RawTripleString
