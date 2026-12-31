@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - the hosting NuGet package for .NET Framework targets net48 instead of net472, so its version suffix is `-net48` instead of `-net472`. Hosts on .NET Framework 4.7.2 are not supported anymore
 - the buttons of the search panel have icons in the style of the menu: a magnifier with an arrow down or up to find the next or previous match, and the Replace icon of the menu to replace the next match or, with a stack of boxes, all matches. They change color with the theme. Needs AvalonEditB `2.6.0`
+### Fixed
+- the multiply operator in parentheses `(*)` is no longer highlighted as the start of a comment, e.g. in `List.reduce (*)`
 
 ## [0.38.0] - 2026-11-22
 ### Added

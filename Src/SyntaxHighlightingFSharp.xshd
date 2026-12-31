@@ -262,7 +262,7 @@
 
   <RuleSet name="InlineCommentSet">
     <Span color="Comment" ruleSet="_CommentMarkerSet" multiline="true">
-      <Begin>\(\*</Begin>
+      <Begin>\(\*(?!\))</Begin> <!-- (?!\)) is a negative lookahead for ) , because (*) is the multiply operator and not the start of a comment -->
       <End>\*\)</End>
     </Span>
   </RuleSet >
