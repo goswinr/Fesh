@@ -51,8 +51,8 @@
     <!-- F# 11 for all targets, also net8 and net10: AvalonLog 0.21 needs FSharp.Core 10.1 (Fittings 0.11 works with FSharp.Core 6.0.7 and newer).
     In an app on .NET it doesn't load with an older FSharp.Core, so the F# 8 of the net8 hosting build doesn't work here.
     (Hosts like Rhino resolve assemblies by name only.) Its System.* dependencies (10.0.x) have net8.0 builds. -->
-    <PackageReference Include="FSharp.Compiler.Service" Version="43.13.101" /> <!-- F# 11, from the .NET 11 SDK 11.0.100. (43.13.404 is the F# 10 servicing build of SDK 10.0.404) -->
-    <PackageReference Include="FSharp.Core"             Version="11.0.101" /> <!-- FSharp.Compiler.Service pins this exact version -->
+    <PackageReference Include="FSharp.Compiler.Service" Version="43.14.102" /> <!-- F# 11. (43.13.404 is the F# 10 servicing build of SDK 10.0.404) -->
+    <PackageReference Include="FSharp.Core"             Version="11.0.102" /> <!-- FSharp.Compiler.Service pins this exact version -->
 
     <PackageReference Include="Fittings" Version="0.11.0" />
     <PackageReference Include="AvalonLog" Version="0.22.0" /> <!-- includes AvalonEditB -->

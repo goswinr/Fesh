@@ -78,9 +78,9 @@
     <PackageReference Include="FSharp.Compiler.Service" Version="43.12.401" />
     <PackageReference Include="FSharp.Core"             Version="10.1.401" />
   </ItemGroup>
-  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-windows'"> <!-- F# 11, from the .NET 11 SDK 11.0.100 -->
-    <PackageReference Include="FSharp.Compiler.Service" Version="43.13.101" />
-    <PackageReference Include="FSharp.Core"             Version="11.0.101" />
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-windows'"> <!-- F# 11 -->
+    <PackageReference Include="FSharp.Compiler.Service" Version="43.14.102" />
+    <PackageReference Include="FSharp.Core"             Version="11.0.102" /> <!-- FSharp.Compiler.Service pins this exact version -->
   </ItemGroup>
 
 
