@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.39.0] - 2026-12-31
 ### Added
 - the status bar shows if FSI is compiling or running the code, in different colors. Code with `#load`, or with a directive like `#r` between other code, is compiled and run in parts, and the status follows each part. For host apps the `Fsi.OnEmitting` event is raised now, when FSI starts to run the compiled code, and the new `Fsi.OnCompilingNextPart` event before each further part is compiled
 - print timings to the log, off by default, turn them on with `printTimings=True` in the Settings.txt file: the startup of Fesh until the window is shown, until its first render and until FSI is ready (from the start of the process, or for the hosted editor from its creation), the time from showing the window to its first render, the creation of the FSI session on startup and on each reset, and each evaluation, split into compiling and running, also when it fails or is canceled. Each time comes with the number of garbage collections, like `#time "on"` in FSI
@@ -318,7 +320,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - first public release
 
-[Unreleased]: https://github.com/goswinr/Fesh/compare/0.38.0...HEAD
+[Unreleased]: https://github.com/goswinr/Fesh/compare/0.39.0...HEAD
+[0.39.0]: https://github.com/goswinr/Fesh/compare/0.38.0...0.39.0
 [0.38.0]: https://github.com/goswinr/Fesh/compare/0.37.0...0.38.0
 [0.37.0]: https://github.com/goswinr/Fesh/compare/0.36.0...0.37.0
 [0.36.0]: https://github.com/goswinr/Fesh/compare/0.35.0...0.36.0
